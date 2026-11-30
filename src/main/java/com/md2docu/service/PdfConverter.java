@@ -3,10 +3,13 @@ package com.md2docu.service;
 import com.md2docu.model.ConvertOptions;
 import com.md2docu.model.ConvertWarning;
 import com.md2docu.model.UserSettings;
+import com.md2docu.util.FontFamilies;
 import com.md2docu.util.ImageResolver;
 import com.md2docu.util.ImageResolver.LocalImagePaths;
 import com.md2docu.util.PageLayout;
 import com.md2docu.util.ResourceUri;
+import com.openhtmltopdf.outputdevice.helper.ExternalResourceControlPriority;
+import com.openhtmltopdf.outputdevice.helper.ExternalResourceType;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import org.jsoup.Jsoup;
 import org.jsoup.helper.W3CDom;
@@ -72,12 +75,9 @@ public class PdfConverter {
         PdfRendererBuilder builder = new PdfRendererBuilder();
         builder.useFastMode();
 
-        builder.useUriResolver((baseUri, uri) -> {
-            if (uri == null) return null;
-            String lower = uri.toLowerCase(Locale.ROOT);
-            if (lower.startsWith("file:") || lower.startsWith("jar:")) return null;
-            return uri;
-        });
+        builder.useExternalResourceAccessControl(
+            (uri, type) -> type == ExternalResourceType.IMAGE_RASTER && uri != null && uri.startsWith("data:image/"),
+            ExternalResourceControlPriority.RUN_AFTER_RESOLVING_URI);
 
         builder.withW3cDocument(new W3CDom().fromJsoup(jsoupDoc), "/");
         builder.toStream(out);
@@ -192,13 +192,14 @@ public class PdfConverter {
     }
 
     private String buildCss(ConvertOptions options, UserSettings s) {
+        String fontFamilyCss = FontFamilies.toCss(FontFamilies.parse(s.getBodyFontFamily()));
         String margin = s.getMarginTopMm() + "mm " + s.getMarginRightMm() + "mm "
                       + s.getMarginBottomMm() + "mm " + s.getMarginLeftMm() + "mm";
         double pageHeight = "LETTER".equalsIgnoreCase(options.getPageSize()) ? 792 : 841.9;
         double imageHeight = Math.max(1, pageHeight
             - (s.getMarginTopMm() + s.getMarginBottomMm()) * 72.0 / 25.4 - 16);
         return "@page { size: " + options.getPageSize().toUpperCase() + "; margin: " + margin + "; }\n"
-            + "body { margin: 0; font-family: " + s.getBodyFontFamily() + "; font-size: " + s.getBodyFontSizePt() + "pt; line-height: " + s.getLineHeight() + "; color: #333; }\n"
+            + "body { margin: 0; font-family: " + fontFamilyCss + "; font-size: " + s.getBodyFontSizePt() + "pt; line-height: " + s.getLineHeight() + "; color: #333; }\n"
             + "h1 { font-size: " + s.getH1FontSizePt() + "pt; }\n"
             + "h2 { font-size: " + s.getH2FontSizePt() + "pt; }\n"
             + "h3 { font-size: " + s.getH3FontSizePt() + "pt; }\n"
@@ -207,7 +208,7 @@ public class PdfConverter {
             + "h6 { font-size: " + s.getH6FontSizePt() + "pt; }\n"
             + "pre, code { font-size: " + s.getCodeFontSizePt() + "pt; }\n"
             + PDF_STATIC_CSS
-            + "\npre, code { font-family: 'Courier New', " + s.getBodyFontFamily() + ", monospace; }\n"
+            + "\npre, code { font-family: 'Courier New', " + fontFamilyCss + ", monospace; }\n"
             + "\n.image-table { table-layout: fixed; }\n"
             + "\nimg { max-height: " + imageHeight + "pt; }\n";
     }

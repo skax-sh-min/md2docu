@@ -1,6 +1,7 @@
 package com.md2docu.service;
 
 import com.md2docu.model.UserSettings;
+import com.md2docu.util.FontFamilies;
 import com.md2docu.util.PageLayout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -126,6 +127,7 @@ public class UserSettingsService {
         if (s.getBodyFontFamily() == null || s.getBodyFontFamily().isBlank()) {
             s.setBodyFontFamily(new UserSettings().getBodyFontFamily());
         }
+        FontFamilies.parse(s.getBodyFontFamily());
     }
 
     private int clampInt(int v, int min, int max) {

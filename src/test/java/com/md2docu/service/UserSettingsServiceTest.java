@@ -84,6 +84,30 @@ class UserSettingsServiceTest {
     }
 
     @Test
+    void acceptsQuotedAndUnicodeFontNames() throws IOException {
+        var service = new UserSettingsService(mapper, settingsPath);
+        var settings = new UserSettings();
+        settings.setBodyFontFamily("'Noto Sans CJK', \"나눔고딕\", sans-serif");
+
+        assertThat(service.save(settings)).isEqualTo(settings);
+        assertThat(new UserSettingsService(mapper, settingsPath).get()).isEqualTo(settings);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Arial;", "Arial, ", "Arial{Color}", "'Arial"})
+    void rejectsInvalidFontListsWithoutReplacingSavedSettings(String value) throws IOException {
+        var service = new UserSettingsService(mapper, settingsPath);
+        var settings = new UserSettings();
+        service.save(settings);
+        String original = Files.readString(settingsPath);
+        settings.setBodyFontFamily(value);
+
+        assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(() -> service.save(settings));
+        assertThat(Files.readString(settingsPath)).isEqualTo(original);
+        assertThat(service.get()).isEqualTo(new UserSettings());
+    }
+
+    @Test
     void keepsUnknownSettingCompatibility() throws IOException {
         Files.writeString(settingsPath, "{\"bodyFontSizePt\":17,\"futureOption\":true}");
 

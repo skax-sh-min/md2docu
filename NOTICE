@@ -12,11 +12,11 @@ https://www.apache.org/licenses/LICENSE-2.0
 아래 라이브러리들은 Apache License, Version 2.0 하에 배포됩니다.
 
 ----
-Spring Framework 7.0.10
+Spring Framework 7.1.0
 Copyright 2002-2024 VMware, Inc. (formerly known as Pivotal Software, Inc.)
 https://github.com/spring-projects/spring-framework
 
-Spring Boot 4.1.2
+Spring Boot 4.2.0
 Copyright 2012-2024 the original author or authors.
 https://github.com/spring-projects/spring-boot
 
@@ -45,7 +45,7 @@ Apache Commons IO 2.22.0
 Copyright 2002-2024 The Apache Software Foundation
 https://commons.apache.org/proper/commons-io/
 
-Apache Commons Codec 1.21.0
+Apache Commons Codec 1.23.0
 Copyright 2002-2024 The Apache Software Foundation
 https://commons.apache.org/proper/commons-codec/
 
@@ -57,7 +57,7 @@ Apache Commons Compress 1.28.0
 Copyright 2002-2024 The Apache Software Foundation
 https://commons.apache.org/proper/commons-compress/
 
-Apache Commons Lang 3.20.0
+Apache Commons Lang 3.22.0
 Copyright 2001-2024 The Apache Software Foundation
 https://commons.apache.org/proper/commons-lang/
 
@@ -65,12 +65,12 @@ Apache Commons Math 3.6.1
 Copyright 2001-2016 The Apache Software Foundation
 https://commons.apache.org/proper/commons-math/
 
-Apache Commons Logging 1.3.6
+Apache Commons Logging 1.4.0
 Copyright 2003-2014 The Apache Software Foundation
 https://commons.apache.org/proper/commons-logging/
 
 ----
-Apache Tomcat Embed 11.0.27
+Apache Tomcat Embed 11.0.29
 Copyright 1999-2024 The Apache Software Foundation
 https://tomcat.apache.org/
 
@@ -99,23 +99,29 @@ Copyright 1999-2022 The Apache Software Foundation
 https://xalan.apache.org/xalan-j/
 
 ----
-Jackson 3.1.7 (jackson-core, jackson-databind; tools.jackson)
-Jackson Annotations 2.21 (com.fasterxml.jackson.annotation)
+Jackson 3.3.0 (jackson-core, jackson-databind; tools.jackson)
+Jackson Annotations 2.23 (com.fasterxml.jackson.annotation)
 Copyright 2007- FasterXML, LLC
 https://github.com/FasterXML/jackson
 
 ----
-Thymeleaf 3.1.5.RELEASE
+Thymeleaf 3.1.7.RELEASE
 Copyright 2011-2024 The THYMELEAF team (www.thymeleaf.org)
 https://www.thymeleaf.org/
 
+AttoParser 2.0.10.RELEASE
+https://www.attoparser.org/
+
+Unbescape 1.1.8.RELEASE
+https://www.unbescape.org/
+
 ----
-Micrometer 1.17.2 (micrometer-observation, micrometer-commons)
+Micrometer 1.18.0 (micrometer-observation, micrometer-commons)
 Copyright 2017-2024 VMware, Inc.
 https://micrometer.io/
 
 ----
-SnakeYAML 2.6
+SnakeYAML 2.7
 Copyright (c) 2008, SnakeYAML (https://bitbucket.org/snakeyaml/snakeyaml)
 https://bitbucket.org/snakeyaml/snakeyaml
 
@@ -125,14 +131,18 @@ Copyright 2012 Bill Burdick (https://github.com/burdickb/SparseBitSet)
 https://github.com/burdickb/SparseBitSet
 
 ----
-pdfbox-graphics2d 3.0.1
+pdfbox-graphics2d 3.0.5
 Copyright 2017-2023 Tobias Warneke
 https://github.com/rototor/pdfbox-graphics2d
 
 ----
-JetBrains Annotations 24.0.1
+JetBrains Annotations 26.1.0
 Copyright 2000-2021 JetBrains s.r.o.
 https://github.com/JetBrains/java-annotations
+
+----
+JSpecify 1.0.1
+https://github.com/jspecify/jspecify
 
 ================================================================================
 MIT License
@@ -142,7 +152,7 @@ https://opensource.org/licenses/MIT
 아래 라이브러리들은 MIT License 하에 배포됩니다.
 
 ----
-jsoup 1.23.2
+jsoup 1.24.1
 Copyright (c) 2009-2024 Jonathan Hedley <https://jsoup.org/>
 https://github.com/jhy/jsoup
 
@@ -167,15 +177,15 @@ Copyright (c) 2004-2023 QOS.ch Sarl (Switzerland)
 https://www.slf4j.org/
 
 ----
-autolink-java 0.6.0
+autolink-java 0.12.0
 Copyright (c) 2014 Robin Stocker
 https://github.com/robinst/autolink-java
 
 ----
-Bootstrap 5.3.8 (CDN)
-Copyright (c) 2011-2025 The Bootstrap Authors
+Bootstrap 5.3.9 (CDN)
+Copyright (c) 2011-2026 The Bootstrap Authors
 https://github.com/twbs/bootstrap
-https://github.com/twbs/bootstrap/blob/v5.3.8/LICENSE
+https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/LICENSE
 
 ================================================================================
 BSD 2-Clause "Simplified" License
@@ -242,28 +252,38 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Eclipse Public License 1.0 / LGPL 2.1 (Dual License)
-https://www.eclipse.org/legal/epl-v10.html
+Eclipse Public License 2.0 / LGPL 2.1 (Dual License)
+https://www.eclipse.org/legal/epl-v20.html
 https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
 ================================================================================
 
 ----
-Logback 1.5.38
+Logback 1.6.8
 Copyright (C) 1999-2024, QOS.ch
 https://logback.qos.ch/
 
-Logback는 EPL 1.0 또는 LGPL 2.1 중 선택하여 사용할 수 있습니다.
+Logback는 EPL 2.0 또는 LGPL 2.1 중 선택하여 사용할 수 있습니다.
 
 ================================================================================
-GNU Lesser General Public License 2.1 (LGPL 2.1)
+Eclipse Public License 2.0 / GPL 2.0 with Classpath Exception (Dual License)
+https://www.eclipse.org/legal/epl-v20.html
+https://www.gnu.org/software/classpath/license.html
+================================================================================
+
+----
+Jakarta Annotations API 3.0.0
+https://github.com/jakartaee/common-annotations
+
+================================================================================
+GNU Lesser General Public License 2.1 or later (LGPL 2.1+)
 https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
 ================================================================================
 
-아래 라이브러리들은 LGPL 2.1 하에 배포됩니다.
+아래 라이브러리는 LGPL 2.1 이상 하에 배포됩니다.
 LGPL 2.1 조항에 따라 해당 라이브러리의 소스코드는 공식 저장소에서 확인할 수 있습니다.
 
 ----
-openhtmltopdf community fork 1.1.100
+openhtmltopdf community fork 1.2.0
 Copyright (C) 2016 Patrick Wright and others
 https://github.com/openhtmltopdf/openhtmltopdf
 
@@ -273,7 +293,7 @@ https://github.com/openhtmltopdf/openhtmltopdf
 Copyright (C) 2004-2008 Torben Brosted and others
 https://code.google.com/archive/p/flying-saucer/
 
-  이 라이브러리는 LGPL 2.1 하에 배포됩니다. 이 소프트웨어를 사용하더라도
+  이 라이브러리는 LGPL 2.1 이상 하에 배포됩니다. 이 소프트웨어를 사용하더라도
   귀하의 코드를 오픈소스로 공개할 의무는 없습니다. 단, openhtmltopdf
   라이브러리 자체를 수정한 경우 해당 수정 사항을 공개해야 합니다.
   동적 링킹(런타임 classpath)으로 사용하는 경우 LGPL 조건을 충족합니다.
@@ -283,7 +303,7 @@ W3C Software and Document License / SAX Public Domain
 ================================================================================
 
 ----
-XML APIs 1.4.01
+XML APIs 1.4.01 / XML APIs Extensions 1.3.04
 Copyright (c) 2001-2008 World Wide Web Consortium (W3C)
 https://www.w3.org/
 
@@ -294,7 +314,7 @@ https://www.w3.org/
 참고 사항
 ================================================================================
 
-- 버전은 2026-10-26의 Maven runtime 의존성 해석 결과를 기준으로 갱신했습니다.
+- 버전은 2026-11-30의 Maven runtime 의존성 해석 결과를 기준으로 갱신했습니다.
   Bootstrap은 CDN 사용, Lombok은 빌드 시 사용 라이브러리로 별도 명시했습니다.
 
 - 테스트 스코프(test scope) 의존성(JUnit, Mockito, AssertJ 등)은

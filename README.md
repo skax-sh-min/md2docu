@@ -356,23 +356,23 @@ gh release create v0.1.4 `
 
 ## 기술 스택과 의존성 정책
 
-기존 라이브러리는 2026-10-26, SVG/WebP 라이브러리는 2026-10-27 확인 기준입니다. 자세한 직접 의존성과 제외 규칙은 [pom.xml](pom.xml)을 기준으로 합니다.
+라이브러리 버전은 2026-11-30 확인 기준입니다. 자세한 의존성 버전 관리와 제외 규칙은 [pom.xml](pom.xml)을 기준으로 합니다.
 
 | 역할 | 버전 |
 |------|------|
-| Spring Boot / Framework | 4.1.2 / 7.0.10 |
-| Jackson core/databind | 3.1.7 |
+| Spring Boot / Framework | 4.2.0 / 7.1.0 |
+| Jackson core/databind | 3.3.0 |
 | flexmark-java | 0.64.8 |
-| openhtmltopdf / PDFBox | 1.1.100 / 3.0.8 |
+| openhtmltopdf / PDFBox | 1.2.0 / 3.0.8 |
 | Apache POI | 6.0.0, 전체 OOXML 스키마 |
 | Batik / XML Graphics Commons | 1.20 / 2.12 |
 | TwelveMonkeys WebP | 3.15.3 |
-| jsoup / Commons IO | 1.23.2 / 2.22.0 |
+| jsoup / Commons IO | 1.24.1 / 2.22.0 |
 | Xalan / Serializer | 2.7.3 |
 | Lombok / Log4j API·브리지 | 1.18.48 / 2.26.1 |
-| Bootstrap | 5.3.8, CDN |
+| Bootstrap | 5.3.9, CDN |
 
-Boot BOM·부모 POM의 전이 의존성/플러그인 관리를 기본으로 합니다. Log4j는 POI 6 요구 버전보다 낮아지지 않도록 정렬하며 PDF·POI·Batik 모듈은 각 공통 버전 속성으로 맞춥니다. 구형 PDF/Batik 전이 의존성, `poi-ooxml-lite` 중복 스키마는 제외합니다. Jackson 3는 `tools.jackson`을 사용하되 annotations는 공식 2.x 패키지를 유지합니다. 정식 안정 버전을 확인해 갱신하고 아래 명령으로 해석 결과를 점검하세요.
+Boot BOM·부모 POM의 전이 의존성/플러그인 관리를 기본으로 하고, 호환되는 최신 정식 라이브러리는 버전을 재정의합니다. Log4j는 POI 6 요구 버전보다 낮아지지 않도록 정렬하며 PDF·POI·Batik 모듈은 각 공통 버전 속성으로 맞춥니다. 구형 PDF/Batik 전이 의존성, `poi-ooxml-lite` 중복 스키마는 제외합니다. Jackson 3는 `tools.jackson`을 사용하되 annotations는 공식 2.x 패키지를 유지합니다. `xml-apis` 2.0.2는 1.0.b2로 재배치되는 버전이므로 1.4.01을 유지합니다. 아래 명령으로 해석 결과를 점검하세요.
 
 **Bash / PowerShell 공통**
 

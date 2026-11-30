@@ -267,14 +267,16 @@ System.out.println("Hello, md2docu!");
       <div class="modal-body">
         <div class="row g-3">
           <div class="col-12">
-            <label class="form-label fw-semibold">폰트 패밀리</label>
-            <input type="text" class="form-control form-control-sm" id="cfg-fontFamily" list="font-suggestions"/>
+            <label class="form-label fw-semibold" for="cfg-fontFamily">폰트 패밀리</label>
+            <input type="text" class="form-control form-control-sm" id="cfg-fontFamily" list="font-suggestions"
+                   aria-describedby="font-family-help"/>
             <datalist id="font-suggestions"></datalist>
-            <div class="mt-1">
-              <small class="text-muted">CSS font-family 형식. 예: <code>Malgun Gothic, Arial, sans-serif</code></small>
+            <div class="mt-1" id="font-family-help">
+              <small class="text-muted">글꼴 이름을 쉼표로 구분하세요. 예: <code>Malgun Gothic, Arial, sans-serif</code>.
+                PDF는 서버에서 로드한 글꼴을 사용합니다. DOCX는 첫 번째 글꼴 이름만 기록하며, 미리보기는 브라우저 글꼴을 사용합니다.</small>
             </div>
             <div id="detected-fonts-wrap" class="mt-1 d-none">
-              <small class="text-muted">서버에서 감지된 폰트: </small>
+              <small class="text-muted">서버에서 감지된 PDF 글꼴 (선택하면 목록을 대체): </small>
               <span id="detected-fonts-badges"></span>
             </div>
           </div>
@@ -701,6 +703,28 @@ System.out.println("Hello, md2docu!");
     box.classList.remove('d-none');
   }
 
+  function renderFontSuggestions(families) {
+    const datalist = document.getElementById('font-suggestions');
+    const badges = document.getElementById('detected-fonts-badges');
+    const wrap = document.getElementById('detected-fonts-wrap');
+    const fontInput = document.getElementById('cfg-fontFamily');
+    datalist.replaceChildren();
+    badges.replaceChildren();
+    for (const family of families) {
+      const option = document.createElement('option');
+      option.value = family;
+      datalist.appendChild(option);
+
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-sm btn-outline-secondary me-1 mb-1';
+      button.textContent = family;
+      button.addEventListener('click', () => { fontInput.value = family; });
+      badges.appendChild(button);
+    }
+    wrap.classList.toggle('d-none', families.length === 0);
+  }
+
   document.getElementById('settingsModal').addEventListener('show.bs.modal', async () => {
     const revision = ++settingsRevision;
     settingsLoaded = false;
@@ -720,28 +744,9 @@ System.out.println("Hello, md2docu!");
     }
 
     if (fontsRes.status === 'fulfilled') {
-      const families = fontsRes.value;
-      const datalist = document.getElementById('font-suggestions');
-      datalist.innerHTML = '';
-      families.forEach(f => {
-        const opt = document.createElement('option');
-        opt.value = f;
-        datalist.appendChild(opt);
-      });
-
-      const badgesEl = document.getElementById('detected-fonts-badges');
-      const wrapEl   = document.getElementById('detected-fonts-wrap');
-      if (families.length > 0) {
-        badgesEl.innerHTML = families.map(f =>
-          `<span class="badge text-bg-secondary me-1" style="cursor:pointer" onclick="document.getElementById('cfg-fontFamily').value='${f.replace(/'/g, "\\'")}'">` +
-          f + `</span>`
-        ).join('');
-        wrapEl.classList.remove('d-none');
-      } else {
-        wrapEl.classList.add('d-none');
-      }
+      renderFontSuggestions(fontsRes.value);
     } else {
-      document.getElementById('detected-fonts-wrap').classList.add('d-none');
+      renderFontSuggestions([]);
       const previous = settingsRes.status === 'rejected' ? '설정 불러오기 실패: ' + settingsRes.reason.message + ' / ' : '';
       settingsError(previous + '글꼴 목록 불러오기 실패: ' + fontsRes.reason.message + ' (글꼴 직접 입력 가능)');
     }

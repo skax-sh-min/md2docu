@@ -23,8 +23,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -166,8 +168,12 @@ public class FontService {
     }
 
     private static boolean supportsKoreanSample(PDType0Font font) throws IOException {
+        return canEncode(font, KOREAN_SAMPLE);
+    }
+
+    private static boolean canEncode(PDType0Font font, String text) throws IOException {
         try {
-            font.encode(KOREAN_SAMPLE);
+            font.encode(text);
             return true;
         } catch (IllegalArgumentException exception) {
             return false;
@@ -177,17 +183,14 @@ public class FontService {
     public static final class Registration implements Closeable {
         private final DetectedFonts snapshot;
         private final List<FontFile> opened = new ArrayList<>();
-        private boolean koreanSampleSupported;
 
         private Registration(DetectedFonts snapshot) {
             this.snapshot = snapshot;
         }
 
-        public boolean koreanSampleSupported() {
-            return koreanSampleSupported;
-        }
-
-        public void register(PdfBoxRenderer renderer, List<ConvertWarning> warnings) {
+        public boolean register(PdfBoxRenderer renderer, List<ConvertWarning> warnings, List<String> selectedFamilies,
+                                Set<Integer> koreanCharacters) {
+            var missing = new HashSet<>(koreanCharacters);
             snapshot.status().issues().stream().filter(issue -> !issue.reason().equals("NOT_FOUND"))
                 .distinct().forEach(issue -> warnings.add(ConvertWarning.pdfFontUnavailable(issue.family())));
             for (FontFileEntry entry : snapshot.files()) {
@@ -206,13 +209,18 @@ public class FontService {
                         PDType0Font pdfFont = loadFont(renderer.getPdfDocument(), font);
                         renderer.getFontResolver().addFont(new PDFontSupplier(pdfFont), face.family(), face.weight(),
                             face.style().equals("italic") ? IdentValue.ITALIC : IdentValue.NORMAL, true);
-                        koreanSampleSupported |= supportsKoreanSample(pdfFont);
+                        if (!missing.isEmpty() && selectedFamilies.stream().anyMatch(face.family()::equalsIgnoreCase)) {
+                            for (var characters = missing.iterator(); characters.hasNext();) {
+                                if (canEncode(pdfFont, Character.toString(characters.next()))) characters.remove();
+                            }
+                        }
                     }
                 } catch (IOException | IllegalArgumentException exception) {
                     log.log(Level.WARNING, "PDF 글꼴 등록 실패: " + entry.path(), exception);
                     warnings.add(ConvertWarning.pdfFontUnavailable(entry.family()));
                 }
             }
+            return missing.isEmpty();
         }
 
         @Override

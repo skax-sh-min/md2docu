@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 @Service
 public class PdfConverter {
@@ -61,12 +62,14 @@ public class PdfConverter {
     public byte[] convert(String html, ConvertOptions options, LocalImagePaths imagePaths, List<ConvertWarning> warnings) throws IOException {
         UserSettings snapshot = new UserSettings(settingsService.get());
         PageLayout.validate(options.getPageSize(), snapshot);
+        var fontFamilies = FontFamilies.parse(snapshot.getBodyFontFamily());
         Document sanitized = sanitizeForPdf(html);
-        boolean needsKoreanFont = sanitized.text().codePoints()
-            .anyMatch(codePoint -> Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HANGUL);
+        var koreanCharacters = sanitized.text().codePoints()
+            .filter(codePoint -> Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HANGUL)
+            .boxed().collect(Collectors.toSet());
         processImages(sanitized, options, imagePaths, warnings);
         processLinks(sanitized, options, warnings);
-        String fullHtml = wrapHtml(sanitized.body().html(), options, snapshot);
+        String fullHtml = wrapHtml(sanitized.body().html(), buildCss(options, snapshot, FontFamilies.toCss(fontFamilies)));
 
         Document jsoupDoc = Jsoup.parse(fullHtml);
         jsoupDoc.outputSettings().syntax(Document.OutputSettings.Syntax.xml);
@@ -82,8 +85,7 @@ public class PdfConverter {
         builder.withW3cDocument(new W3CDom().fromJsoup(jsoupDoc), "/");
         builder.toStream(out);
         try (var renderer = builder.buildPdfRenderer(); var fonts = fontService.registration()) {
-            fonts.register(renderer, warnings);
-            if (!fonts.koreanSampleSupported() && needsKoreanFont) {
+            if (!fonts.register(renderer, warnings, fontFamilies, koreanCharacters)) {
                 warnings.add(ConvertWarning.pdfKoreanFontUnavailable());
             }
             renderer.layout();
@@ -184,15 +186,13 @@ public class PdfConverter {
         return false;
     }
 
-    private String wrapHtml(String body, ConvertOptions options, UserSettings s) {
-        String css = buildCss(options, s);
+    private String wrapHtml(String body, String css) {
         return "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\"/>\n"
             + "<style>\n" + css + "</style>\n"
             + "</head>\n<body>\n" + body + "\n</body>\n</html>";
     }
 
-    private String buildCss(ConvertOptions options, UserSettings s) {
-        String fontFamilyCss = FontFamilies.toCss(FontFamilies.parse(s.getBodyFontFamily()));
+    private String buildCss(ConvertOptions options, UserSettings s, String fontFamilyCss) {
         String margin = s.getMarginTopMm() + "mm " + s.getMarginRightMm() + "mm "
                       + s.getMarginBottomMm() + "mm " + s.getMarginLeftMm() + "mm";
         double pageHeight = "LETTER".equalsIgnoreCase(options.getPageSize()) ? 792 : 841.9;

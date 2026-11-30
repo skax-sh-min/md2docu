@@ -123,6 +123,22 @@ class PdfFontsTest {
         assertThat(warnings).isEmpty();
     }
 
+    @Test
+    void warnsWhenDetectedKoreanFontIsNotInTheSelectedFamilies() throws IOException {
+        Path regular = installed("test.pdf.korean.regular", "C:\\Windows\\Fonts\\malgun.ttf");
+        FontService fonts = detect(regular + "|Verified Korean");
+        assertThat(fonts.getStatus().koreanSampleSupported()).isTrue();
+        var settings = new UserSettings();
+        settings.setBodyFontFamily("Arial, sans-serif");
+
+        byte[] pdf = converter(fonts, settings).convert("<p>한글 가나다</p>", new ConvertOptions(), null, warnings);
+
+        try (var document = Loader.loadPDF(pdf)) {
+            assertThat(new PDFTextStripper().getText(document)).doesNotContain("한글 가나다");
+        }
+        assertThat(warnings).singleElement().extracting(ConvertWarning::getType).isEqualTo("PDF_KOREAN_FONT_UNAVAILABLE");
+    }
+
     private static Path installed(String property, String fallback) {
         Path path = Path.of(System.getProperty(property, fallback));
         assumeTrue(Files.isRegularFile(path), () -> "Provide an installed licensed font via -D" + property);

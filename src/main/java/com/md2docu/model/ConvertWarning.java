@@ -66,6 +66,6 @@ public class ConvertWarning {
 
     public static ConvertWarning pdfKoreanFontUnavailable() {
         return new ConvertWarning("PDF_KOREAN_FONT_UNAVAILABLE", "PDF",
-            "기본 한글 샘플을 지원하는 PDF 글꼴이 등록되지 않았습니다. 글꼴 설정을 확인하거나 DOCX를 사용하세요.");
+            "선택한 PDF 글꼴로 문서의 한글 일부를 표시할 수 없습니다. 글꼴 설정을 확인하거나 DOCX를 사용하세요.");
     }
 }

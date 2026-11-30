@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class UserSettings {
-    private String bodyFontFamily = "Malgun Gothic, Noto Sans CJK, Arial, sans-serif";
+    private String bodyFontFamily = "Malgun Gothic, Noto Sans CJK, Nanum Gothic, Apple SD Gothic Neo, Arial, sans-serif";
     private int    bodyFontSizePt = 11;
     private double lineHeight     = 1.6;
     private int    codeFontSizePt = 10;

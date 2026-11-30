@@ -206,7 +206,7 @@ java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
 |-----------|----------------|------|
 | 포트·바인딩·JVM·외부 설정·로그 | JVM/실행 인자·외부 properties, 재시작 | [실행 설정 상세](MANUAL.md#실행-설정-상세) |
 | 업로드·ZIP 한도·결과 TTL/용량 | `application.properties` 또는 실행 인자, 재시작 | [크기 제한과 결과 보관](MANUAL.md#크기-제한과-결과-보관) |
-| PDF 글꼴 후보 | `app.pdf.font.paths`, 재시작·시작 검사 | [글꼴 설정](MANUAL.md#pdf-글꼴-검사와-한글-안내) |
+| PDF 글꼴 후보 | 서버 OS별 기본 경로, `app.pdf.font.paths`로 재정의, 시작 시 검사 | [글꼴 설정](MANUAL.md#pdf-글꼴-검사와-한글-안내) |
 | 글자 크기·줄 간격·여백 | UI/API, 서버 계정별 설정 파일, 다음 변환부터 | [출력 설정](MANUAL.md#출력-설정) |
 | 변환별 옵션 | UI/API 요청마다 지정 | [변환 옵션](MANUAL.md#변환-옵션) |
 

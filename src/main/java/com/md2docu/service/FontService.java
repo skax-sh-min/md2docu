@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -32,8 +33,8 @@ public class FontService {
     private static final Logger log = Logger.getLogger(FontService.class.getName());
     public static final String KOREAN_SAMPLE = "가나다라마바사아자차카타파하한글힣";
 
-    @Value("${app.pdf.font.paths:}")
-    private String fontPathsRaw = "";
+    @Value("${app.pdf.font.paths:#{null}}")
+    private String fontPathsRaw;
 
     public record FontInfo(String family, String name, int weight, String style, boolean koreanSampleSupported) {}
     public record FontIssue(String family, String reason) {}
@@ -42,6 +43,7 @@ public class FontService {
             return fonts.stream().anyMatch(FontInfo::koreanSampleSupported);
         }
     }
+    record FontCandidate(String path, String family) {}
     private record FontFileEntry(String path, String family, List<FontInfo> faces) {}
     private record DetectedFonts(List<FontFileEntry> files, FontStatus status) {}
 
@@ -50,18 +52,16 @@ public class FontService {
 
     @PostConstruct
     public void detectFonts() {
+        detectFonts(System.getProperty("os.name", ""), System.getenv("SystemRoot"), System.getProperty("user.home", ""));
+    }
+
+    void detectFonts(String osName, String windowsRoot, String home) {
         var files = new ArrayList<FontFileEntry>();
         var issues = new ArrayList<FontIssue>();
-        for (String value : fontPathsRaw.split(",")) {
-            if (value.isBlank()) continue;
-            String[] parts = value.trim().split("\\|", -1);
-            if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
-                issues.add(new FontIssue("(설정 항목)", "INVALID_CONFIGURATION"));
-                log.warning("app.pdf.font.paths 항목은 경로|패밀리 형식이어야 합니다.");
-                continue;
-            }
-            String path = parts[0].trim();
-            String family = parts[1].trim();
+        var candidates = fontPathsRaw == null ? defaultFontCandidates(osName, windowsRoot, home) : configuredCandidates(issues);
+        for (FontCandidate candidate : candidates) {
+            String path = candidate.path();
+            String family = candidate.family();
             Path fontPath;
             try {
                 fontPath = Path.of(path);
@@ -103,6 +103,47 @@ public class FontService {
         List<FontInfo> faces = files.stream().flatMap(file -> file.faces().stream()).toList();
         detected = new DetectedFonts(List.copyOf(files),
             new FontStatus(Instant.now(), KOREAN_SAMPLE, faces, List.copyOf(issues)));
+    }
+
+    private List<FontCandidate> configuredCandidates(List<FontIssue> issues) {
+        var candidates = new ArrayList<FontCandidate>();
+        for (String value : fontPathsRaw.split(",")) {
+            if (value.isBlank()) continue;
+            String[] parts = value.trim().split("\\|", -1);
+            if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
+                issues.add(new FontIssue("(설정 항목)", "INVALID_CONFIGURATION"));
+                log.warning("app.pdf.font.paths 항목은 경로|패밀리 형식이어야 합니다.");
+                continue;
+            }
+            candidates.add(new FontCandidate(parts[0].trim(), parts[1].trim()));
+        }
+        return candidates;
+    }
+
+    static List<FontCandidate> defaultFontCandidates(String osName, String windowsRoot, String home) {
+        String os = osName.toLowerCase(Locale.ROOT);
+        if (os.startsWith("windows")) {
+            String root = windowsRoot == null || windowsRoot.isBlank() ? "C:/Windows" : windowsRoot;
+            return List.of(
+                new FontCandidate(root + "/Fonts/malgun.ttf", "Malgun Gothic"),
+                new FontCandidate(root + "/Fonts/malgunbd.ttf", "Malgun Gothic"));
+        }
+        if (os.startsWith("linux")) {
+            return List.of(
+                new FontCandidate("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc", "Noto Sans CJK"),
+                new FontCandidate("/usr/share/fonts/truetype/nanum/NanumGothic.ttf", "Nanum Gothic"),
+                new FontCandidate("/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf", "Nanum Gothic"));
+        }
+        if (os.startsWith("mac") || os.equals("darwin")) {
+            var candidates = new ArrayList<FontCandidate>();
+            if (!home.isBlank()) {
+                candidates.add(new FontCandidate(home + "/Library/Fonts/MALGUN.TTF", "Malgun Gothic"));
+                candidates.add(new FontCandidate(home + "/Library/Fonts/MALGUNBD.TTF", "Malgun Gothic"));
+            }
+            candidates.add(new FontCandidate("/System/Library/Fonts/AppleSDGothicNeo.ttc", "Apple SD Gothic Neo"));
+            return candidates;
+        }
+        return List.of();
     }
 
     public FontStatus getStatus() {

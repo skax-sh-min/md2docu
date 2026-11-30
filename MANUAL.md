@@ -586,7 +586,9 @@ PDF는 HTML 정제와 주소 검증을 유지하고, 로컬 파일명의 URL 디
 
 ### PDF 글꼴 검사와 한글 안내
 
-[application.properties](src/main/resources/application.properties)의 `app.pdf.font.paths`에 `경로|패밀리명`을 쉼표로 구분해 지정합니다. **서버 시작 시 실제 PDFBox 로딩·임베딩 준비와 기본 한글 샘플 인코딩을 검사**하며, 파일 존재나 OS 이름만으로 지원 여부를 추정하지 않습니다. 기본 후보 경로가 있어도 해당 서버 계정이 읽을 수 있는 실제 파일을 설정해야 합니다.
+[application.properties](src/main/resources/application.properties)의 `app.pdf.font.paths`를 설정하지 않으면 **서버 OS별 기본 후보 경로만** 확인합니다. Windows는 `%SystemRoot%\Fonts`의 맑은 고딕, Linux는 `/usr/share/fonts/truetype`의 Noto Sans CJK·나눔고딕, macOS는 서버 계정의 `~/Library/Fonts`에 있는 맑은 고딕과 시스템의 Apple SD Gothic Neo가 후보입니다. 알 수 없는 OS에서는 기본 후보를 사용하지 않습니다.
+
+`app.pdf.font.paths`에 `경로|패밀리명`을 쉼표로 구분해 지정하면 기본 후보를 대체합니다. 빈 값(`--app.pdf.font.paths=`)은 자동 후보를 끕니다. **서버 시작 시 실제 PDFBox 로딩·임베딩 준비와 기본 한글 샘플 인코딩을 검사**하며, 파일 존재나 OS 이름만으로 한글 지원 여부를 판단하지 않습니다.
 
 - TrueType 윤곽선의 TTF·TTC를 지원합니다. TTC는 각 글꼴 면을 따로 검사·등록하고, 메타데이터의 굵기와 기울임을 사용합니다. 같은 패밀리의 보통·굵은 TTF도 각각의 weight로 등록합니다.
 - CFF 윤곽선, 손상된 파일, 임베딩할 수 없는 글꼴 면은 제외하고 진단합니다. `.ttc`라는 확장자나 Noto라는 이름만으로 지원한다고 판단하지 않습니다. 일부 Noto Sans CJK 배포본은 CFF 컬렉션이므로 실제 검사 결과를 확인하고, 필요하면 사용 권한이 있는 TrueType 윤곽선 한글 글꼴을 지정하세요.
@@ -610,7 +612,7 @@ java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
     "--app.pdf.font.paths=C:\Windows\Fonts\malgun.ttf|Malgun Gothic,C:\Windows\Fonts\malgunbd.ttf|Malgun Gothic"
 ```
 
-macOS도 설치된 한글 TTF·TrueType TTC의 실제 경로를 지정하고 서버 실행 계정의 읽기 권한을 확인하세요. 개발자 개인 홈 경로나 OS 기본 글꼴 이름만 믿고 배포하지 마세요. **글꼴 파일은 프로젝트에 포함하지 않으며 자동 설치·다운로드하지 않습니다.** 사용·임베딩 권한은 배포자가 확인해야 합니다.
+기본 후보가 없거나 검사에 실패하면 서버 실행 계정이 읽을 수 있는 한글 TTF·TrueType TTC를 직접 지정하세요. 기존에 저장한 본문 글꼴 목록에는 새 패밀리가 자동으로 추가되지 않으므로 필요한 경우 설정에서 추가하세요. **글꼴 파일은 프로젝트에 포함하지 않으며 자동 설치·다운로드하지 않습니다.** 사용·임베딩 권한은 배포자가 확인해야 합니다.
 
 `GET /api/system/info`는 기존 boolean `pdfKoreanWarning`을 유지하며 다음 정보를 추가합니다. 경고 여부는 기본 한글 샘플을 지원하는 사용 가능한 면이 있는지로 계산합니다. 서버의 절대 파일 경로는 응답에 포함하지 않습니다.
 

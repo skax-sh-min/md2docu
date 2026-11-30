@@ -57,6 +57,19 @@ class PdfFontsTest {
     }
 
     @Test
+    void reportsRejectedAutomaticCandidatesInDiagnosticsWithoutWarningOnEnglishConversions() throws IOException {
+        Path fontsDirectory = Files.createDirectory(directory.resolve("Fonts"));
+        Files.write(fontsDirectory.resolve("malgun.ttf"), new byte[]{1, 2, 3, 4, 5});
+        var fonts = new FontService();
+        fonts.detectFonts("Windows", directory.toString(), "");
+        assertThat(fonts.getStatus().issues()).contains(new FontService.FontIssue("Malgun Gothic", "LOAD_FAILED"));
+
+        converter(fonts, new UserSettings()).convert("<p>Still readable</p>", new ConvertOptions(), null, warnings);
+
+        assertThat(warnings).isEmpty();
+    }
+
+    @Test
     void removalAfterStartupIsReportedInsteadOfSilentlySkippingRegistration() throws IOException {
         Path latin = directory.resolve("latin.ttf");
         try (var source = getClass().getResourceAsStream("/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf")) {

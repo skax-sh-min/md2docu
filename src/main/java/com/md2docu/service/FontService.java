@@ -47,10 +47,10 @@ public class FontService {
     }
     record FontCandidate(String path, String family) {}
     private record FontFileEntry(String path, String family, List<FontInfo> faces) {}
-    private record DetectedFonts(List<FontFileEntry> files, FontStatus status) {}
+    private record DetectedFonts(List<FontFileEntry> files, FontStatus status, boolean configured) {}
 
     private volatile DetectedFonts detected = new DetectedFonts(List.of(),
-        new FontStatus(Instant.now(), KOREAN_SAMPLE, List.of(), List.of()));
+        new FontStatus(Instant.now(), KOREAN_SAMPLE, List.of(), List.of()), false);
 
     @PostConstruct
     public void detectFonts() {
@@ -60,7 +60,8 @@ public class FontService {
     void detectFonts(String osName, String windowsRoot, String home) {
         var files = new ArrayList<FontFileEntry>();
         var issues = new ArrayList<FontIssue>();
-        var candidates = fontPathsRaw == null ? defaultFontCandidates(osName, windowsRoot, home) : configuredCandidates(issues);
+        boolean configured = fontPathsRaw != null;
+        var candidates = configured ? configuredCandidates(issues) : defaultFontCandidates(osName, windowsRoot, home);
         for (FontCandidate candidate : candidates) {
             String path = candidate.path();
             String family = candidate.family();
@@ -104,7 +105,7 @@ public class FontService {
         }
         List<FontInfo> faces = files.stream().flatMap(file -> file.faces().stream()).toList();
         detected = new DetectedFonts(List.copyOf(files),
-            new FontStatus(Instant.now(), KOREAN_SAMPLE, faces, List.copyOf(issues)));
+            new FontStatus(Instant.now(), KOREAN_SAMPLE, faces, List.copyOf(issues)), configured);
     }
 
     private List<FontCandidate> configuredCandidates(List<FontIssue> issues) {
@@ -133,6 +134,7 @@ public class FontService {
         if (os.startsWith("linux")) {
             return List.of(
                 new FontCandidate("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc", "Noto Sans CJK"),
+                new FontCandidate("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "Noto Sans CJK"),
                 new FontCandidate("/usr/share/fonts/truetype/nanum/NanumGothic.ttf", "Nanum Gothic"),
                 new FontCandidate("/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf", "Nanum Gothic"));
         }
@@ -191,8 +193,10 @@ public class FontService {
         public boolean register(PdfBoxRenderer renderer, List<ConvertWarning> warnings, List<String> selectedFamilies,
                                 Set<Integer> koreanCharacters) {
             var missing = new HashSet<>(koreanCharacters);
-            snapshot.status().issues().stream().filter(issue -> !issue.reason().equals("NOT_FOUND"))
-                .distinct().forEach(issue -> warnings.add(ConvertWarning.pdfFontUnavailable(issue.family())));
+            if (snapshot.configured()) {
+                snapshot.status().issues().stream().filter(issue -> !issue.reason().equals("NOT_FOUND"))
+                    .distinct().forEach(issue -> warnings.add(ConvertWarning.pdfFontUnavailable(issue.family())));
+            }
             for (FontFileEntry entry : snapshot.files()) {
                 try {
                     FontFile file = FontFile.open(entry.path());

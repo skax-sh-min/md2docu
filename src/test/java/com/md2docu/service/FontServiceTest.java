@@ -62,6 +62,8 @@ class FontServiceTest {
     void selectsOnlyCandidatesForTheDetectedOs() {
         assertThat(FontService.defaultFontCandidates("Linux", "ignored", "ignored"))
             .extracting(FontService.FontCandidate::path)
+            .contains("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/truetype/nanum/NanumGothic.ttf")
             .allMatch(path -> path.startsWith("/usr/share/fonts/"));
         assertThat(FontService.defaultFontCandidates("Mac OS X", "ignored", "/custom/home"))
             .extracting(FontService.FontCandidate::path)

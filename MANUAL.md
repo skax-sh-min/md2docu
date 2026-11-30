@@ -586,7 +586,7 @@ PDF는 HTML 정제와 주소 검증을 유지하고, 로컬 파일명의 URL 디
 
 ### PDF 글꼴 검사와 한글 안내
 
-[application.properties](src/main/resources/application.properties)의 `app.pdf.font.paths`를 설정하지 않으면 **서버 OS별 기본 후보 경로만** 확인합니다. Windows는 `%SystemRoot%\Fonts`의 맑은 고딕, Linux는 `/usr/share/fonts/truetype`의 Noto Sans CJK·나눔고딕, macOS는 서버 계정의 `~/Library/Fonts`에 있는 맑은 고딕과 시스템의 Apple SD Gothic Neo가 후보입니다. 알 수 없는 OS에서는 기본 후보를 사용하지 않습니다.
+[application.properties](src/main/resources/application.properties)의 `app.pdf.font.paths`를 설정하지 않으면 **서버 OS별 기본 후보 경로만** 확인합니다. Windows는 `%SystemRoot%\Fonts`의 맑은 고딕, Linux는 `/usr/share/fonts/truetype/noto`와 `/usr/share/fonts/opentype/noto`의 Noto Sans CJK 및 `/usr/share/fonts/truetype/nanum`의 나눔고딕, macOS는 서버 계정의 `~/Library/Fonts`에 있는 맑은 고딕과 시스템의 Apple SD Gothic Neo가 후보입니다. 알 수 없는 OS에서는 기본 후보를 사용하지 않습니다.
 
 `app.pdf.font.paths`에 `경로|패밀리명`을 쉼표로 구분해 지정하면 기본 후보를 대체합니다. 빈 값(`--app.pdf.font.paths=`)은 자동 후보를 끕니다. **서버 시작 시 실제 PDFBox 로딩·임베딩 준비와 기본 한글 샘플 인코딩을 검사**하며, 파일 존재나 OS 이름만으로 한글 지원 여부를 판단하지 않습니다.
 
@@ -596,13 +596,13 @@ PDF는 HTML 정제와 주소 검증을 유지하고, 로컬 파일명의 URL 디
 - 본문 설정에 등록한 별칭을 쉼표로 구분해 넣으세요. 글꼴 이름에는 문자·숫자·공백·밑줄·하이픈·마침표를 사용할 수 있고, 이름을 따옴표로 감싸도 됩니다. CSS 선언은 허용하지 않습니다. 코드 블록은 기존 Courier 계열 뒤에 본문 글꼴을 대체 글꼴로 연결해 한글을 표시합니다.
 - 글꼴 파일과 설정을 바꾼 뒤에는 서버를 재시작하세요. 시작 시 검사 결과와 변환 중 실제 로딩은 구분하며, 이후 파일 삭제·등록 실패는 변환 경고로 알립니다.
 
-Linux는 사용 권한이 있는 TrueType 한글 글꼴을 시스템 패키지나 배포 과정에서 설치하고 실제 경로를 지정합니다. 예를 들어 NanumGothic TTF를 설치했다면 다음과 같이 기본 본문 패밀리 목록에 있는 별칭으로 등록할 수 있습니다. 경로는 배포판마다 다르며 이 예제는 설치 명령이나 파일 존재를 보장하지 않습니다.
+Linux에서 배포판의 Noto Sans CJK가 CFF 컬렉션이라 제외되면 TrueType 나눔고딕(예: Debian의 `fonts-nanum`)을 사용하세요. 기본 경로의 나눔고딕은 자동 등록됩니다. 경로가 다르면 다음처럼 실제 파일을 지정합니다.
 
 **Bash**
 
 ```bash
 java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
-  "--app.pdf.font.paths=/usr/share/fonts/truetype/nanum/NanumGothic.ttf|Noto Sans CJK,/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf|Noto Sans CJK"
+  "--app.pdf.font.paths=/usr/share/fonts/truetype/nanum/NanumGothic.ttf|Nanum Gothic,/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf|Nanum Gothic"
 ```
 
 **PowerShell:** Windows에 설치된 맑은 고딕의 보통·굵은 글꼴을 같은 패밀리로 등록하는 예제입니다.
@@ -628,7 +628,7 @@ PDF 선택 시 상태 확인 중·조회 실패·한글 글꼴 없음·샘플 �
 
 | 변환 경고 | 의미 |
 |-----------|------|
-| `PDF_FONT_UNAVAILABLE` | 잘못된/손상된 설정 글꼴 또는 변환 중 실제 로딩·등록 실패. 대상은 패밀리명 |
+| `PDF_FONT_UNAVAILABLE` | 잘못된/손상된 명시적 설정 글꼴 또는 변환 중 실제 로딩·등록 실패. 시작 시 제외된 자동 후보는 글꼴 진단에서 확인 |
 | `PDF_KOREAN_FONT_UNAVAILABLE` | 원본 본문의 한글 문자 중 선택한 패밀리에서 등록된 글꼴로 인코딩할 수 없는 문자가 있음 |
 
 합의한 정책대로 글꼴 경고가 있어도 PDF 변환은 계속합니다. 결과의 한글이 누락될 수 있으므로 경고를 확인하고 글꼴을 설정하거나 DOCX를 사용하세요. 이미지 실패 등으로 자동 생성한 한글 안내문 때문에 원본이 영문인 문서에 추가 한글 경고를 만들지는 않습니다.

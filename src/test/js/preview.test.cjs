@@ -414,6 +414,8 @@ test('an already queued obsolete timer cannot issue a request or clear the curre
 test('preview status and option limitations are accessible and present in the actual markup', () => {
   assert.match(template, /id="preview-pane"[^>]*aria-describedby="preview-status preview-help"/);
   assert.match(template, /id="preview-status"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.match(template, /class="[^"]*preview-label"[^>]*tabindex="0"[^>]*aria-describedby="preview-help"/);
+  assert.match(template, /id="preview-help"[^>]*role="tooltip"/);
   assert.match(template, /입력 텍스트와 소제목 번호 옵션만 반영/);
   assert.match(template, /목차·이미지 포함·링크 처리·페이지 크기·출력 설정은 최종 PDF\/DOCX에만 적용/);
 });

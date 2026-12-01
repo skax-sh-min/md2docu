@@ -15,6 +15,22 @@
     @media (min-width: 1200px) { .app-container { max-width: calc((100% + 1140px) / 2); } }
     @media (min-width: 1400px) { .app-container { max-width: calc((100% + 1320px) / 2); } }
     .editor-wrap { position: relative; }
+    .preview-label { position: relative; cursor: help; }
+    .preview-help {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      z-index: 10;
+      width: min(340px, calc(100vw - 2rem));
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: #212529;
+      color: #fff;
+      font-size: .875rem;
+      font-weight: normal;
+      visibility: hidden;
+    }
+    .preview-label:hover .preview-help, .preview-label:focus .preview-help { visibility: visible; }
     #editor {
       width: 100%;
       height: 420px;
@@ -133,12 +149,11 @@ System.out.println("Hello, md2docu!");
       </div>
       <div class="col-md-6">
         <div class="d-flex justify-content-between align-items-center mb-1">
-          <label class="form-label fw-semibold mb-0">미리보기</label>
+          <span class="form-label fw-semibold mb-0 preview-label" tabindex="0" aria-describedby="preview-help">미리보기<span id="preview-help" class="preview-help" role="tooltip">입력 텍스트와 소제목 번호 옵션만 반영하는 HTML 미리보기입니다. 목차·이미지 포함·링크 처리·페이지 크기·출력 설정은 최종 PDF/DOCX에만 적용됩니다. 로컬 이미지는 이 화면에서 표시되지 않을 수 있습니다.</span></span>
           <button class="btn btn-sm btn-outline-secondary" id="btn-preview">미리보기 갱신</button>
         </div>
         <div id="preview-pane" aria-busy="false" aria-describedby="preview-status preview-help"></div>
         <div id="preview-status" class="small mt-1 text-muted" role="status" aria-live="polite" aria-atomic="true"></div>
-        <p id="preview-help" class="small text-muted mt-2 mb-0">입력 텍스트와 소제목 번호 옵션만 반영하는 HTML 미리보기입니다. 목차·이미지 포함·링크 처리·페이지 크기·출력 설정은 최종 PDF/DOCX에만 적용됩니다. 로컬 이미지는 이 화면에서 표시되지 않을 수 있습니다.</p>
       </div>
     </div>
   </div>

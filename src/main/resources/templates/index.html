@@ -8,7 +8,12 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js"></script>
   <style>
     body { background: #f8f9fa; }
-    .app-container { padding-top: .75rem; }
+    .app-container { max-width: none; padding-top: .75rem; --bs-gutter-x: .75rem; }
+    @media (min-width: 576px) { .app-container { max-width: calc((100% + 540px) / 2); } }
+    @media (min-width: 768px) { .app-container { max-width: calc((100% + 720px) / 2); } }
+    @media (min-width: 992px) { .app-container { max-width: calc((100% + 960px) / 2); } }
+    @media (min-width: 1200px) { .app-container { max-width: calc((100% + 1140px) / 2); } }
+    @media (min-width: 1400px) { .app-container { max-width: calc((100% + 1320px) / 2); } }
     .editor-wrap { position: relative; }
     #editor {
       width: 100%;
@@ -255,6 +260,11 @@ System.out.println("Hello, md2docu!");
   </div>
 
   <div id="error-box" class="alert alert-danger mt-3" style="display:none"></div>
+  <footer class="border-top mt-4 pt-3 small text-muted">
+    버전: <span th:text="${buildVersion}">확인할 수 없음</span>
+    <span aria-hidden="true"> · </span>
+    빌드 일시 (UTC): <span th:text="${buildTime}">확인할 수 없음</span>
+  </footer>
 </div>
 
 <!-- 출력 설정 모달 -->

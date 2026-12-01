@@ -1,5 +1,6 @@
 package com.md2docu;
 
+import com.md2docu.controller.WebController;
 import com.md2docu.model.UserSettings;
 import com.md2docu.service.UserSettingsService;
 import com.md2docu.util.ZipExtractor;
@@ -22,6 +23,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
@@ -30,6 +33,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.ui.ExtendedModelMap;
 import tools.jackson.databind.ObjectMapper;
 
 import javax.imageio.ImageIO;
@@ -79,6 +83,9 @@ class DependencyCompatibilityTest {
     @Autowired
     private ObjectMapper mapper;
 
+    @Autowired
+    private BuildProperties buildProperties;
+
     @MockitoSpyBean
     private UserSettingsService settingsService;
 
@@ -99,6 +106,26 @@ class DependencyCompatibilityTest {
             .andExpect(content().string(containsString("aria-describedby=\"preview-status preview-help\"")))
             .andExpect(content().string(containsString("id=\"preview-status\"")))
             .andExpect(content().string(containsString("입력 텍스트와 소제목 번호 옵션만 반영")));
+    }
+
+    @Test
+    void footerDisplaysGeneratedBuildMetadata() throws Exception {
+        var result = mvc.perform(get("/")).andExpect(status().isOk()).andReturn();
+        var footer = Jsoup.parse(result.getResponse().getContentAsString()).selectFirst("footer");
+        assertThat(footer).isNotNull();
+        assertThat(buildProperties.getVersion()).isNotBlank();
+        assertThat(buildProperties.getTime()).isNotNull();
+        assertThat(footer.text()).contains(buildProperties.getVersion(), buildProperties.getTime().toString());
+    }
+
+    @Test
+    void missingBuildMetadataIsReported() {
+        var beanFactory = new DefaultListableBeanFactory();
+        var controller = new WebController(beanFactory.getBeanProvider(BuildProperties.class));
+        var model = new ExtendedModelMap();
+        assertThat(controller.index(model)).isEqualTo("index");
+        assertThat(model.get("buildVersion")).isEqualTo("확인할 수 없음");
+        assertThat(model.get("buildTime")).isEqualTo("확인할 수 없음");
     }
 
     @Test

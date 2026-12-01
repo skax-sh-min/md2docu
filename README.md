@@ -20,12 +20,12 @@ Markdown을 **PDF / DOCX**로 변환하고 **DOCX를 Markdown으로 역변환**�
 | 항목 | 기준 |
 |------|------|
 | Java | 21 이상, Java 21로 빌드·테스트 |
-| Maven | 3.8 이상, 모든 Maven 명령은 `mvn` 사용 |
+| Maven | Maven Wrapper가 지정한 Maven 3.9.16을 사용하며, Wrapper 캐시에 없으면 다운로드합니다. 빌드·릴리즈 스크립트는 별도로 설치된 `mvn`을 사용합니다. |
 | Node.js | JavaScript 테스트용, 22 이상 권장. 기본 테스트 러너 사용, npm 설치 불필요 |
 | GitHub CLI | CLI 릴리즈 절차를 사용할 때만 필요. 웹 UI로 대체 가능 |
 
-명령은 **Bash를 우선**으로 안내하며 프로젝트 루트에서 실행합니다. 셸별 문법이 다른 경우 Bash 다음에 Windows PowerShell 예제를 제공합니다. 공통 명령은 한 번만 표기합니다. Bash 예제는 Linux/macOS 기준이며, Windows의 Git Bash·WSL에서는 Java·Maven·파일 경로를 해당 실행 환경에 맞추세요.
-Windows용 스크립트는 Git for Windows의 Bash가 필요합니다. 자동 검색되지 않으면 환경 변수 `SCRIPT_BASH`에 `bash.exe`의 전체 경로를 지정하세요.
+명령은 **Bash를 우선**으로 안내하며 프로젝트 루트에서 실행합니다. 셸별 문법이 다른 경우 Bash 다음에 Windows PowerShell 예제를 제공합니다. 공통 명령은 한 번만 표기합니다. 공통 예제의 `./mvnw`는 PowerShell에서 `.\mvnw.cmd`로 바꿔 실행하세요. Bash 예제는 Linux/macOS 기준이며, Windows의 Git Bash·WSL에서는 Java·파일 경로를 해당 실행 환경에 맞추세요.
+Windows용 실행·릴리즈 스크립트는 Git for Windows의 Bash가 필요합니다. 자동 검색되지 않으면 환경 변수 `SCRIPT_BASH`에 `bash.exe`의 전체 경로를 지정하세요.
 
 **Bash**
 
@@ -33,7 +33,7 @@ Windows용 스크립트는 Git for Windows의 Bash가 필요합니다. 자동 �
 git clone https://github.com/skax-sh-min/md2docu.git
 cd md2docu
 java -version
-mvn -version
+./mvnw -version
 ```
 
 **PowerShell**
@@ -42,7 +42,7 @@ mvn -version
 git clone https://github.com/skax-sh-min/md2docu.git
 Set-Location md2docu
 java -version
-mvn -version
+.\mvnw.cmd -version
 ```
 
 ## 소스코드 빌드
@@ -51,10 +51,10 @@ mvn -version
 
 ```bash
 # Java 전체 테스트와 실행 가능한 JAR 생성
-mvn clean verify
+./mvnw clean verify
 ```
 
-현재 프로젝트 버전은 `0.1.4-SNAPSHOT`이며 결과는 `target/md2docu-0.1.4-SNAPSHOT.jar`입니다. JAR 이름은 [pom.xml](pom.xml)의 프로젝트 버전을 따릅니다. Spring Boot 재패키징 결과인 `.jar`를 사용하고 `.jar.original`을 배포하지 마세요.
+결과는 `target/md2docu-<version>.jar`이며, JAR 이름은 [pom.xml](pom.xml)의 프로젝트 버전을 따릅니다. Spring Boot 재패키징 결과인 `.jar`를 사용하고 `.jar.original`을 배포하지 마세요.
 
 ## 테스트
 
@@ -62,7 +62,7 @@ mvn clean verify
 
 ```bash
 # Java 전체 회귀 검증 및 패키징
-mvn verify
+./mvnw verify
 
 # JavaScript 회귀 검증: Maven과 별도 실행
 node --test src/test/js/preview.test.cjs src/test/js/pdf-environment.test.cjs
@@ -71,28 +71,28 @@ node --test src/test/js/preview.test.cjs src/test/js/pdf-environment.test.cjs
 node --test src/test/js/scripts.test.cjs
 
 # Markdown 목차·제목 링크·번호
-mvn "-Dtest=MarkdownServiceTest" test
+./mvnw "-Dtest=MarkdownServiceTest" test
 
 # DOCX 구조·코드 공백·인용·링크·역변환
-mvn "-Dtest=DocxStructureTest,DocxLinksTest,DocxToMarkdownConverterTest" test
+./mvnw "-Dtest=DocxStructureTest,DocxLinksTest,DocxToMarkdownConverterTest" test
 
 # PDF 자원 처리·글꼴·환경 API
-mvn "-Dtest=PdfConverterTest,FontServiceTest,PdfFontsTest,PdfEnvironmentApiTest" test
+./mvnw "-Dtest=PdfConverterTest,FontServiceTest,PdfFontsTest,PdfEnvironmentApiTest" test
 
 # 이미지 경로·형식·실제 출력
-mvn "-Dtest=ImageResolverTest,ImageResolverFormatsTest,ImageConversionTest" test
+./mvnw "-Dtest=ImageResolverTest,ImageResolverFormatsTest,ImageConversionTest" test
 
 # API·입력·실제 다운로드 시간·업로드 한도
-mvn "-Dtest=ConversionApiTest,ConvertServiceInputTest,ConvertServiceDownloadTest,MultipartLimitTest" test
+./mvnw "-Dtest=ConversionApiTest,ConvertServiceInputTest,ConvertServiceDownloadTest,MultipartLimitTest" test
 
 # 설정 저장·API·실제 출력 설정
-mvn "-Dtest=UserSettingsServiceTest,SettingsControllerTest,OutputSettingsTest" test
+./mvnw "-Dtest=UserSettingsServiceTest,SettingsControllerTest,OutputSettingsTest" test
 
 # 보관 TTL·용량·동시 다운로드
-mvn "-Dtest=ConversionResultStoreTest,ConversionRetentionApiTest" test
+./mvnw "-Dtest=ConversionResultStoreTest,ConversionRetentionApiTest" test
 
 # 실제 MVC·템플릿·다운로드 호환성
-mvn "-Dtest=DependencyCompatibilityTest" test
+./mvnw "-Dtest=DependencyCompatibilityTest" test
 ```
 
 PowerShell에서는 점이 포함된 Maven `-D` 인자를 따옴표로 감싸세요.
@@ -104,7 +104,7 @@ PowerShell에서는 점이 포함된 Maven `-D` 인자를 따옴표로 감싸세
 **Bash:** 다음 경로는 예제입니다. 설치된 TrueType TTF·TTC의 실제 경로로 모두 변경하세요.
 
 ```bash
-mvn "-Dtest=PdfFontsTest" \
+./mvnw "-Dtest=PdfFontsTest" \
     "-Dtest.pdf.korean.regular=/usr/share/fonts/truetype/nanum/NanumGothic.ttf" \
     "-Dtest.pdf.korean.bold=/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf" \
     "-Dtest.pdf.korean.collection=/path/to/korean-collection.ttc" \
@@ -114,7 +114,7 @@ mvn "-Dtest=PdfFontsTest" \
 **PowerShell**
 
 ```powershell
-mvn "-Dtest=PdfFontsTest" `
+.\mvnw.cmd "-Dtest=PdfFontsTest" `
     "-Dtest.pdf.korean.regular=C:\Windows\Fonts\malgun.ttf" `
     "-Dtest.pdf.korean.bold=C:\Windows\Fonts\malgunbd.ttf" `
     "-Dtest.pdf.korean.collection=C:\Windows\Fonts\gulim.ttc" `
@@ -125,7 +125,7 @@ mvn "-Dtest=PdfFontsTest" `
 
 ### 검증 현황과 범위
 
-2026-10-27 추가 결함 수정 후 **Java 653개, JavaScript 66개**가 실패·오류·건너뜀 없이 통과했고 `mvn verify`로 실행 JAR을 생성했습니다. 이는 해당 검증 시점의 결과이며 이후 변경은 다시 검증해야 합니다.
+2026-10-27 추가 결함 수정 후 **Java 653개, JavaScript 66개**가 실패·오류·건너뜀 없이 통과했고 `mvn verify`로 실행 JAR을 생성했습니다. 이는 당시의 결과이며 이후 의존성·코드 변경은 다시 검증해야 합니다.
 
 - Java: 호환성 103, 변환 API 65, 환경 API 10, 글꼴 검사 12, 한글 PDF 7, 입력 검증 57, 실제 URL 다운로드 6, 업로드 한도 4, 결과 보관 31, 보관 API 13, DOCX 구조 40, 링크 52, 역변환 42, Markdown 37, PDF 49, 설정 저장 23, 설정 API 5, 출력 설정 7, 이미지 경로 16, 형식/한도 53, 출력 21.
 - JavaScript: 실제 템플릿 핸들러의 미리보기 요청 경쟁·상태·재시도 44개, PDF 환경 안내 22개. Maven 합계에 포함하지 않습니다.
@@ -141,7 +141,7 @@ mvn "-Dtest=PdfFontsTest" `
 **Bash / PowerShell 공통**
 
 ```bash
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
 
 ### 빌드 JAR 실행
@@ -162,32 +162,34 @@ sh scripts/run_by_jar.sh
 .\scripts\run_by_jar.cmd
 ```
 
-또는 JAR을 직접 실행할 수 있습니다.
+또는 JAR을 직접 실행할 수 있습니다. 아래 `<version>`을 빌드된 JAR의 버전으로 바꾸세요.
 
 **Bash**
 
 ```bash
-java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar
+java -jar "./target/md2docu-<version>.jar"
 ```
 
 **PowerShell**
 
 ```powershell
-java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar
+java -jar ".\target\md2docu-<version>.jar"
 ```
 
 기본 접속 주소는 http://localhost:8080 입니다. Java 설치가 필요하며 브라우저에서 입력·변환·다운로드를 사용할 수 있습니다.
 
 ### 실행 설정 개요
 
+아래 `<version>`을 빌드된 JAR의 버전으로 바꾸세요.
+
 **Bash**
 
 ```bash
 # 포트 변경 예제
-java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar --server.port=9090
+java -jar "./target/md2docu-<version>.jar" --server.port=9090
 
 # 기본값을 유지하며 운영 외부 설정 추가
-java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
+java -jar "./target/md2docu-<version>.jar" \
     "--spring.config.additional-location=file:/opt/md2docu/config/operator.properties"
 ```
 
@@ -195,10 +197,10 @@ java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
 
 ```powershell
 # 포트 변경 예제
-java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar --server.port=9090
+java -jar ".\target\md2docu-<version>.jar" --server.port=9090
 
 # 기본값을 유지하며 운영 외부 설정 추가
-java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
+java -jar ".\target\md2docu-<version>.jar" `
     "--spring.config.additional-location=file:C:/md2docu/config/operator.properties"
 ```
 
@@ -227,17 +229,17 @@ sh scripts/release.sh --pr
 sh scripts/release.sh --help
 ```
 
-Windows에서는 각각 `.\scripts\release_windows.cmd`로 실행합니다. Maven, Java 21 이상, Node.js와 `unzip`이 필요하며 Windows에서는 Git for Windows가 `unzip`을 제공합니다. 기본 버전은 POM의 `-SNAPSHOT`을 제거한 값입니다. 첫 인자로 `1.2.3`처럼 지정하거나 `--next 1.2.4-SNAPSHOT`으로 다음 개발 버전을 지정할 수 있습니다.
+Windows에서는 각각 `.\scripts\release.cmd`로 실행합니다. 설치된 `mvn`, Java 21 이상, `unzip`과 SHA-256 도구(`sha256sum` 또는 `shasum`)가 필요합니다. 테스트를 실행할 때는 Node.js와 Git도 필요하며, Windows에서는 Git for Windows의 도구를 사용합니다. 기본 버전은 POM의 `-SNAPSHOT`을 제거한 값입니다. 첫 인자로 `1.2.3`처럼 지정하거나 `--next 1.2.4-SNAPSHOT`으로 다음 개발 버전을 지정할 수 있습니다.
 
-`--build-only` 외에는 깨끗한 작업 트리와 최신 `origin/main`을 확인하고 사용자 확인 후 릴리즈 커밋·태그와 다음 SNAPSHOT 커밋을 만듭니다. 다른 브랜치는 `--any-branch`가 필요합니다. `--no-publish`는 로컬 커밋·태그까지만 수행합니다. 기본 모드는 GitHub CLI 인증이 필요하며 브랜치와 태그를 푸시하고 **초안** 릴리즈를 만듭니다. `--pr`은 릴리즈 브랜치에 커밋하며 게시 모드에서 PR도 생성합니다. 태그가 이력에 남도록 PR은 merge commit으로 병합하고, 초안은 병합 후 검토·게시하세요. `--notes-file`로 릴리즈 노트 파일을 지정할 수 있으며, `--skip-tests`는 Java와 JavaScript 테스트를 모두 생략합니다. 스크립트 실행 중 `mvn clean`이 기존 `target` 출력을 삭제합니다.
+`--build-only` 외에는 깨끗한 작업 트리와 현재 브랜치가 `origin`의 같은 브랜치보다 뒤처지지 않았는지 확인하고 사용자 확인 후 릴리즈 커밋·태그와 다음 SNAPSHOT 커밋을 만듭니다. `main` 외의 브랜치는 `--any-branch`가 필요합니다. `--no-publish`는 로컬 커밋·태그까지만 수행합니다. 기본 모드는 GitHub CLI 인증이 필요하며 브랜치와 태그를 푸시하고 **초안** 릴리즈를 만듭니다. `--pr`은 릴리즈 브랜치에 커밋하며 게시 모드에서 PR도 생성합니다. 태그가 이력에 남도록 PR은 merge commit으로 병합하고, 초안은 병합 후 검토·게시하세요. `--notes-file`로 릴리즈 노트 파일을 지정할 수 있으며, `--skip-tests`는 Java와 JavaScript 테스트를 모두 생략합니다. 스크립트 실행 중 `mvn clean`이 기존 `target` 출력을 삭제합니다.
 
 배포 전 실제 뷰어·브라우저 확인과 한글 글꼴 테스트의 건너뜀 여부는 별도로 확인하고 릴리즈 노트에 기록하세요. 아래 수동 절차도 사용할 수 있습니다.
 
 ### 1. 버전과 배포 커밋 확정
 
 1. 배포할 변경을 리뷰·커밋하고 `git status --short`로 작업 트리가 깨끗한지 확인합니다.
-2. 공식 릴리즈는 [pom.xml](pom.xml)의 프로젝트 버전에서 `-SNAPSHOT`을 제거합니다. 아래 `0.1.4`는 예시이며 기존 태그와 중복되지 않는 실제 배포 버전을 선택하세요.
-3. 버전·JAR 실행 예제·변경 사항·[NOTICE](NOTICE)와 운영 문서를 갱신하고 버전 변경을 커밋합니다. 부모 Spring Boot 버전과 프로젝트 버전을 혼동하지 마세요.
+2. 공식 릴리즈는 [pom.xml](pom.xml)의 프로젝트 버전에서 `-SNAPSHOT`을 제거합니다. 아래 `1.2.3`은 예시이며 기존 태그와 중복되지 않는 실제 배포 버전을 선택하세요.
+3. 버전·변경 사항·[NOTICE](NOTICE)와 운영 문서를 갱신하고 버전 변경을 커밋합니다. 부모 Spring Boot 버전과 프로젝트 버전을 혼동하지 마세요.
 4. 릴리즈 노트에는 수정/기능, 호환성·설정 변경, 검증/건너뜀 결과, 알려진 제한과 운영 시 주의사항을 준비합니다.
 
 ### 2. 깨끗한 소스에서 검증·배포 파일 준비
@@ -247,10 +249,10 @@ Windows에서는 각각 `.\scripts\release_windows.cmd`로 실행합니다. Mave
 ```bash
 (
     set -e
-    mvn clean verify
+    ./mvnw clean verify
     node --test src/test/js/preview.test.cjs src/test/js/pdf-environment.test.cjs
 
-    version="0.1.4" # pom.xml에 확정한 실제 버전
+    version="1.2.3" # pom.xml에 확정한 실제 버전으로 변경
     jar="target/md2docu-$version.jar"
     if [ ! -f "$jar" ]; then
         printf 'Release JAR not found: %s\n' "$jar" >&2
@@ -273,12 +275,12 @@ Windows에서는 각각 `.\scripts\release_windows.cmd`로 실행합니다. Mave
 **PowerShell**
 
 ```powershell
-mvn clean verify
+.\mvnw.cmd clean verify
 if ($LASTEXITCODE -ne 0) { throw "Java 검증 실패" }
 node --test src\test\js\preview.test.cjs src\test\js\pdf-environment.test.cjs
 if ($LASTEXITCODE -ne 0) { throw "JavaScript 검증 실패" }
 
-$version = "0.1.4" # pom.xml에 확정한 실제 버전
+$version = "1.2.3" # pom.xml에 확정한 실제 버전으로 변경
 $jar = ".\target\md2docu-$version.jar"
 if (!(Test-Path -LiteralPath $jar)) { throw "배포 JAR 없음: $jar" }
 $hash = Get-FileHash -LiteralPath $jar -Algorithm SHA256
@@ -297,9 +299,9 @@ $hash = Get-FileHash -LiteralPath $jar -Algorithm SHA256
     set -e
     git status --short
     git log -1 --oneline
-    git tag -a v0.1.4 -m "Release v0.1.4"
+    git tag -a v1.2.3 -m "Release v1.2.3"
     git push origin HEAD
-    git push origin v0.1.4
+    git push origin v1.2.3
 )
 ```
 
@@ -308,11 +310,11 @@ $hash = Get-FileHash -LiteralPath $jar -Algorithm SHA256
 ```powershell
 git status --short
 git log -1 --oneline
-git tag -a v0.1.4 -m "Release v0.1.4"
+git tag -a v1.2.3 -m "Release v1.2.3"
 if ($LASTEXITCODE -ne 0) { throw "태그 생성 실패" }
 git push origin HEAD
 if ($LASTEXITCODE -ne 0) { throw "커밋 푸시 실패" }
-git push origin v0.1.4
+git push origin v1.2.3
 if ($LASTEXITCODE -ne 0) { throw "태그 푸시 실패" }
 ```
 
@@ -328,22 +330,22 @@ if ($LASTEXITCODE -ne 0) { throw "태그 푸시 실패" }
 
 ```bash
 gh auth login &&
-gh release create v0.1.4 \
-    ./target/md2docu-0.1.4.jar ./target/SHA256SUMS.txt \
+gh release create v1.2.3 \
+    ./target/md2docu-1.2.3.jar ./target/SHA256SUMS.txt \
     ./MANUAL.md ./LICENSE ./NOTICE \
     --repo skax-sh-min/md2docu \
-    --verify-tag --draft --title "md2docu 0.1.4" --generate-notes
+    --verify-tag --draft --title "md2docu 1.2.3" --generate-notes
 ```
 
 **PowerShell**
 
 ```powershell
 gh auth login
-gh release create v0.1.4 `
-    .\target\md2docu-0.1.4.jar .\target\SHA256SUMS.txt `
+gh release create v1.2.3 `
+    .\target\md2docu-1.2.3.jar .\target\SHA256SUMS.txt `
     .\MANUAL.md .\LICENSE .\NOTICE `
     --repo skax-sh-min/md2docu `
-    --verify-tag --draft --title "md2docu 0.1.4" --generate-notes
+    --verify-tag --draft --title "md2docu 1.2.3" --generate-notes
 ```
 
 `--verify-tag`는 원격 태그가 없으면 실패시켜 기본 브랜치의 다른 커밋으로 자동 태그가 만들어지는 것을 방지합니다. `--draft`는 초안만 만들므로 웹에서 자동 생성 노트를 보완하고 자산을 확인한 뒤 게시해야 합니다. 토큰은 문서·명령 이력·소스에 기록하지 마세요. 옵션은 [GitHub CLI 공식 문서](https://cli.github.com/manual/gh_release_create)를 참고하세요.
@@ -377,7 +379,7 @@ Boot BOM·부모 POM의 전이 의존성/플러그인 관리를 기본으로 하
 **Bash / PowerShell 공통**
 
 ```bash
-mvn dependency:list
+./mvnw dependency:list
 ```
 
 ## 현재 제한과 향후 개발 과제

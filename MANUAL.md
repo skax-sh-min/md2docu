@@ -1,6 +1,6 @@
 # md2docu 운영자 매뉴얼
 
-배포된 md2docu의 실행 설정, 점검·복구, UI/API 사용법과 변환 제한을 설명합니다. 소스코드 빌드·테스트·GitHub 릴리즈·기본 실행은 [README.md](README.md)를 참고하세요. 명령은 **Bash를 우선**으로 안내하고 Windows PowerShell 예제를 이어서 제공합니다. Bash 예제는 Linux/macOS 기준이며, 프로젝트 루트에서 실행하고 JAR 이름·설치 경로는 배포 환경에 맞춰 바꾸세요. Windows의 Git Bash·WSL은 Java 실행 환경과 경로도 함께 확인하세요. Bash API 예제에는 `curl` 7.76 이상과 `jq`, 샘플 ZIP 생성에는 `zip`이 필요합니다.
+배포된 md2docu의 실행 설정, 점검·복구, UI/API 사용법과 변환 제한을 설명합니다. 소스코드 빌드·테스트·GitHub 릴리즈·기본 실행은 [README.md](README.md)를 참고하세요. 명령은 **Bash를 우선**으로 안내하고 Windows PowerShell 예제를 이어서 제공합니다. Bash 예제는 Linux/macOS 기준이며, 프로젝트 루트에서 실행하고 JAR 이름의 `<version>`과 설치 경로는 배포 환경에 맞춰 바꾸세요. Windows의 Git Bash·WSL은 Java 실행 환경과 경로도 함께 확인하세요. Bash API 예제에는 `curl` 7.76 이상과 `jq`, 샘플 ZIP 생성에는 `zip`이 필요합니다.
 
 ## 목차
 
@@ -49,7 +49,7 @@
 **Bash**
 
 ```bash
-java -Xms256m -Xmx1g -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
+java -Xms256m -Xmx1g -jar "./target/md2docu-<version>.jar" \
     --server.address=127.0.0.1 \
     --server.port=9090
 ```
@@ -57,7 +57,7 @@ java -Xms256m -Xmx1g -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
 **PowerShell**
 
 ```powershell
-java -Xms256m -Xmx1g -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
+java -Xms256m -Xmx1g -jar ".\target\md2docu-<version>.jar" `
     --server.address=127.0.0.1 `
     --server.port=9090
 ```
@@ -71,14 +71,14 @@ JAR에 포함된 기본값은 [application.properties](src/main/resources/applic
 **Bash**
 
 ```bash
-java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
+java -jar "./target/md2docu-<version>.jar" \
     "--spring.config.additional-location=file:/opt/md2docu/config/operator.properties"
 ```
 
 **PowerShell**
 
 ```powershell
-java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
+java -jar ".\target\md2docu-<version>.jar" `
     "--spring.config.additional-location=file:C:/md2docu/config/operator.properties"
 ```
 
@@ -91,14 +91,14 @@ java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
 **Bash**
 
 ```bash
-java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
+java -jar "./target/md2docu-<version>.jar" \
     "--logging.file.name=/var/log/md2docu/md2docu.log"
 ```
 
 **PowerShell**
 
 ```powershell
-java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
+java -jar ".\target\md2docu-<version>.jar" `
     "--logging.file.name=C:\md2docu\logs\md2docu.log"
 ```
 
@@ -220,7 +220,7 @@ ZIP 범위 밖으로 벗어나는 참조는 읽지 않고 `IMAGE_NOT_FOUND` 경�
 
 여러 MD가 있으면 가장 얕은 경로의 문서 하나를 선택하며, 같은 깊이의 문서 선택은 명시적으로 보장하지 않습니다. 일부 이미지 형식에는 알려진 제한이 있습니다.
 
-업로드는 `.md`·`.zip`만 받으며 확장자는 대소문자를 구분하지 않습니다. Markdown 파일은 UTF-8이어야 하고 BOM은 허용합니다. 빈 파일·공백뿐인 Markdown·손상된 ZIP은 거부합니다. 다운로드명에는 클라이언트 폴더 경로를 제외한 원본 이름의 대소문자와 한글을 보존하며, 제어문자와 파일명으로 사용할 수 없는 문자는 제거합니다.
+업로드는 `.md`·`.zip`만 받으며 확장자는 대소문자를 구분하지 않습니다. Markdown 파일은 UTF-8이어야 하고 BOM은 허용합니다. 빈 파일·공백뿐인 Markdown·손상된 ZIP은 거부합니다. 다운로드명은 MD 파일명 또는 ZIP 안에서 선택된 MD 파일명을 기준으로 하며 클라이언트 폴더 경로를 제외하고 대소문자와 한글을 보존합니다. 제어문자와 파일명으로 사용할 수 없는 문자는 제거합니다. DOCX 역변환에서는 파일명 공백을 밑줄로 바꿉니다.
 
 ### DOCX 역변환 결과
 
@@ -276,7 +276,8 @@ MD 파일만 업로드하면 함께 저장된 로컬 PNG를 읽을 수 없습니
 
 ### URL 입력
 
-- GitHub의 `blob` 링크와 `gitlab.com`의 파일 링크를 Raw URL로 변환합니다.
+- `https://github.com/`의 `blob` 링크와 `https://gitlab.com/`의 `/-/blob/` 링크를 Raw URL로 변환합니다.
+- HTTP(S)만 허용하며 URL의 자격 증명과 내부 네트워크 주소는 거부합니다. URL로 가져온 Markdown의 상대 이미지 주소는 Raw 문서 URL을 기준으로 해석합니다.
 - URL 경로가 `.md` 또는 `.zip`으로 끝나야 하며, 확장자는 다운로드 전에 확인합니다. 다운로드 최대 크기는 10MiB(10,485,760바이트)입니다.
 - HTTP 리다이렉트는 따라가지 않습니다. 리다이렉트 오류 시 최종 Raw URL을 직접 사용하세요.
 - 로그인·인증 헤더가 필요한 비공개 문서 가져오기는 지원하지 않습니다.
@@ -525,7 +526,7 @@ URL 다운로드는 본문이 멈추거나 조금씩 계속 도착해도 같은 
 **Bash**
 
 ```bash
-java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
+java -jar "./target/md2docu-<version>.jar" \
     --spring.servlet.multipart.max-file-size=200MB \
     --spring.servlet.multipart.max-request-size=210MB \
     --app.zip.max-extract-bytes=367001600 \
@@ -538,7 +539,7 @@ java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
 **PowerShell**
 
 ```powershell
-java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
+java -jar ".\target\md2docu-<version>.jar" `
     --spring.servlet.multipart.max-file-size=200MB `
     --spring.servlet.multipart.max-request-size=210MB `
     --app.zip.max-extract-bytes=367001600 `
@@ -601,14 +602,14 @@ Linux에서 배포판의 Noto Sans CJK가 CFF 컬렉션이라 제외되면 TrueT
 **Bash**
 
 ```bash
-java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
+java -jar "./target/md2docu-<version>.jar" \
   "--app.pdf.font.paths=/usr/share/fonts/truetype/nanum/NanumGothic.ttf|Nanum Gothic,/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf|Nanum Gothic"
 ```
 
 **PowerShell:** Windows에 설치된 맑은 고딕의 보통·굵은 글꼴을 같은 패밀리로 등록하는 예제입니다.
 
 ```powershell
-java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
+java -jar ".\target\md2docu-<version>.jar" `
     "--app.pdf.font.paths=C:\Windows\Fonts\malgun.ttf|Malgun Gothic,C:\Windows\Fonts\malgunbd.ttf|Malgun Gothic"
 ```
 

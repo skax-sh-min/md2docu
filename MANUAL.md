@@ -170,7 +170,7 @@ $info | ConvertTo-Json -Depth 6
 - 입력이 바뀐 순간부터 이전 요청을 무효화합니다. `AbortController`로 취소를 시도하고 요청 순번도 검사하므로, 취소를 무시한 응답이나 늦은 JSON 본문·오류가 최신 결과와 상태를 덮어쓰지 않습니다. 클라이언트 취소가 서버의 처리 중단까지 보장하지는 않습니다.
 - 갱신 대기·처리 중·실패 상태를 별도로 표시합니다. **마지막 정상 결과는 유지하되 현재 입력과 다를 수 있는 이전 결과임을 표시**합니다. 처음부터 성공 결과가 없다면 내용 없는 화면에 오류 상태를 안내합니다.
 - 실패하면 **미리보기 다시 시도** 버튼으로 현재 입력·번호 옵션을 다시 요청할 수 있습니다. 정상 응답은 `html`이 문자열인 객체여야 하며, 잘못된 구조·JSON·HTTP·통신 오류를 성공 결과로 처리하지 않습니다. 빈 입력과 빈 HTML 문자열은 정상입니다.
-- **미리보기** 제목에 마우스를 올리거나 키보드로 포커스하면 적용 범위 안내가 표시됩니다. 빠른 미리보기에는 **입력 텍스트와 소제목 번호만** 반영합니다. 목차·이미지 포함·링크 처리·페이지 크기·출력 설정은 최종 PDF/DOCX에만 적용됩니다. 로컬 이미지는 미리보기에서 보이지 않을 수 있으며 최종 페이지 배치를 재현하지 않습니다.
+- **미리보기** 제목에 마우스를 올리거나 키보드로 포커스하면 적용 범위 안내가 표시됩니다. 빠른 미리보기에는 **입력 텍스트와 소제목 번호만** 반영합니다. 목차·이미지 포함·링크 처리·페이지 크기와 방향·출력 설정은 최종 PDF/DOCX에만 적용됩니다. 로컬 이미지는 미리보기에서 보이지 않을 수 있으며 최종 페이지 배치를 재현하지 않습니다.
 
 ### 목차·제목 번호 규칙
 
@@ -313,6 +313,7 @@ result=$(curl --fail-with-body --silent --show-error \
 {
   "markdown": "# 제목\n\n내용입니다.",
   "pageSize": "A4",
+  "pageOrientation": "portrait",
   "includeImages": true,
   "linkStrategy": "keep",
   "generateToc": false,
@@ -332,6 +333,7 @@ curl --fail-with-body --silent --show-error \
 $body = @{
     markdown = "# 제목`n`n내용입니다."
     pageSize = "A4"
+    pageOrientation = "portrait"
     includeImages = $true
     linkStrategy = "keep"
     generateToc = $false
@@ -370,6 +372,7 @@ Invoke-WebRequest `
 curl --fail-with-body --silent --show-error http://localhost:8080/api/convert/docx \
     -F "file=@./document.md" \
     -F "pageSize=A4" \
+    -F "pageOrientation=portrait" \
     -F "linkStrategy=warn"
 
 # ZIP → PDF
@@ -389,6 +392,7 @@ curl --fail-with-body --silent --show-error http://localhost:8080/api/convert/md
 curl.exe -X POST http://localhost:8080/api/convert/docx `
     -F "file=@.\document.md" `
     -F "pageSize=A4" `
+    -F "pageOrientation=portrait" `
     -F "linkStrategy=warn"
 
 # ZIP → PDF
@@ -432,7 +436,8 @@ Invoke-RestMethod `
 
 | 옵션 | API 기본값 | 설명 |
 |------|------------|------|
-| `pageSize` | `A4` | `A4`, `LETTER`. 대소문자와 앞뒤 공백 정규화 |
+| `pageSize` | `A4` | `A4`(210×297mm), `LETTER`(215.9×279.4mm). 세로 기준 크기, 대소문자와 앞뒤 공백 정규화 |
+| `pageOrientation` | `portrait` | `portrait`(세로), `landscape`(가로). 대소문자와 앞뒤 공백 정규화 |
 | `includeImages` | `true` | 이미지 임베드 여부 |
 | `linkStrategy` | `keep` | `keep`, `warn`, `ignore`. 대소문자와 앞뒤 공백 정규화 |
 | `remoteImageTimeout` | `5000` | 이미지 요청 제한(ms), 텍스트·파일·URL 공통. 1000~30000ms 범위 밖이면 가장 가까운 경계값으로 보정 |
@@ -500,6 +505,8 @@ Word/LibreOffice에서 링크 내부 이미지 클릭과 외부·로컬·북마�
 | 문서 변환 | 선택한 페이지 크기의 본문 영역을 변환 시작 시 검증 |
 
 여백은 기존과 같이 각 5~100mm 범위로 보정한 뒤 조합을 검증합니다. 정수 여백을 두 용지에 모두 적용하려면 좌우 합계는 최대 30mm, 상하 합계는 최대 29mm여야 합니다. 기준 미달 시 저장·변환 API는 안내 문구를 담은 HTTP 400 `{"error":"..."}`를 반환합니다.
+
+위 크기와 저장 여백은 세로 방향 기준입니다. 가로 방향에서는 용지와 여백을 시계 방향으로 함께 회전하므로 기존 왼쪽·위쪽·오른쪽·아래쪽 여백이 각각 가로 용지의 위쪽·오른쪽·아래쪽·왼쪽에 적용됩니다. 최소 본문 영역도 **250×180mm**로 회전합니다. UI의 페이지 크기는 선택한 방향의 너비×높이로 표시합니다.
 
 기존 파일의 여백은 **자동 변경하지 않습니다**. 예전 기본값인 좌우 25mm·상하 20mm는 조회할 수 있지만 저장·변환 시 거부됩니다. 출력 설정을 열어 여백을 줄이거나 **기본값으로 → 저장**을 실행하세요.
 

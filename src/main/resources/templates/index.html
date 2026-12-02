@@ -9,6 +9,14 @@
   <style>
     body { background: #f8f9fa; }
     .app-container { max-width: none; padding-top: .75rem; --bs-gutter-x: .75rem; }
+    @media (max-width: 575.98px) { .conversion-checks { font-size: .875rem; } }
+    .conversion-break { display: none; }
+    @media (min-width: 800px) and (max-width: 1599.98px) {
+      .row > .conversion-break { display: block; flex-basis: 100%; height: 0; margin: 0; padding: 0; }
+      .row > .conversion-checks { width: auto; }
+      .row > #orientation-help { flex: 1 1 0; width: auto; min-width: 0; align-self: center; }
+    }
+    @media (min-width: 1600px) { .row > .conversion-checks { width: 25%; } }
     @media (min-width: 576px) { .app-container { max-width: calc((100% + 540px) / 2); } }
     @media (min-width: 768px) { .app-container { max-width: calc((100% + 720px) / 2); } }
     @media (min-width: 992px) { .app-container { max-width: calc((100% + 960px) / 2); } }
@@ -149,7 +157,7 @@ System.out.println("Hello, md2docu!");
       </div>
       <div class="col-md-6">
         <div class="d-flex justify-content-between align-items-center mb-1">
-          <span class="form-label fw-semibold mb-0 preview-label" tabindex="0" aria-describedby="preview-help">미리보기<span id="preview-help" class="preview-help" role="tooltip">입력 텍스트와 소제목 번호 옵션만 반영하는 HTML 미리보기입니다. 목차·이미지 포함·링크 처리·페이지 크기·출력 설정은 최종 PDF/DOCX에만 적용됩니다. 로컬 이미지는 이 화면에서 표시되지 않을 수 있습니다.</span></span>
+          <span class="form-label fw-semibold mb-0 preview-label" tabindex="0" aria-describedby="preview-help">미리보기<span id="preview-help" class="preview-help" role="tooltip">입력 텍스트와 소제목 번호 옵션만 반영하는 HTML 미리보기입니다. 목차·이미지 포함·링크 처리·페이지 크기와 방향·출력 설정은 최종 PDF/DOCX에만 적용됩니다. 로컬 이미지는 이 화면에서 표시되지 않을 수 있습니다.</span></span>
           <button class="btn btn-sm btn-outline-secondary" id="btn-preview">미리보기 갱신</button>
         </div>
         <div id="preview-pane" aria-busy="false" aria-describedby="preview-status preview-help"></div>
@@ -219,11 +227,18 @@ System.out.println("Hello, md2docu!");
             <option value="docx" selected>DOCX</option>
           </select>
         </div>
-        <div class="col-sm-2">
-          <label class="form-label small">페이지 크기</label>
+        <div class="col-sm-6 col-lg-3">
+          <label class="form-label small" for="opt-pagesize">페이지 크기</label>
           <select class="form-select form-select-sm" id="opt-pagesize">
-            <option value="A4">A4</option>
-            <option value="LETTER">Letter</option>
+            <option value="A4">A4 (210 x 297 mm)</option>
+            <option value="LETTER">Letter (215.9 x 279.4 mm)</option>
+          </select>
+        </div>
+        <div class="col-sm-3 col-lg-2">
+          <label class="form-label small" for="opt-orientation">용지 방향</label>
+          <select class="form-select form-select-sm" id="opt-orientation" aria-describedby="orientation-help">
+            <option value="portrait" selected>세로 방향</option>
+            <option value="landscape">가로 방향</option>
           </select>
         </div>
         <div class="col-sm-2">
@@ -234,24 +249,22 @@ System.out.println("Hello, md2docu!");
             <option value="ignore">링크 제거 (내용 유지)</option>
           </select>
         </div>
-        <div class="col-sm-2">
-          <div class="form-check">
+        <div class="conversion-break" aria-hidden="true"></div>
+        <div class="col-12 d-flex flex-nowrap gap-2 overflow-auto conversion-checks">
+          <div class="form-check flex-shrink-0 text-nowrap">
             <input class="form-check-input" type="checkbox" id="opt-images" checked/>
             <label class="form-check-label small" for="opt-images">이미지 포함</label>
           </div>
-        </div>
-        <div class="col-sm-2">
-          <div class="form-check">
+          <div class="form-check flex-shrink-0 text-nowrap">
             <input class="form-check-input" type="checkbox" id="opt-numbering" checked/>
             <label class="form-check-label small" for="opt-numbering">소제목 번호 생성</label>
           </div>
-        </div>
-        <div class="col-sm-2">
-          <div class="form-check">
+          <div class="form-check flex-shrink-0 text-nowrap">
             <input class="form-check-input" type="checkbox" id="opt-toc" checked/>
             <label class="form-check-label small" for="opt-toc">목차 생성</label>
           </div>
         </div>
+        <p class="form-text mb-0" id="orientation-help">가로 방향에서는 출력 설정의 여백도 시계 방향으로 회전합니다.</p>
       </div>
     </div>
   </div>
@@ -587,6 +600,7 @@ System.out.println("Hello, md2docu!");
   document.getElementById('btn-convert').addEventListener('click', async () => {
     const format    = document.getElementById('opt-format').value;
     const pageSize  = document.getElementById('opt-pagesize').value;
+    const pageOrientation = document.getElementById('opt-orientation').value;
     const link      = document.getElementById('opt-link').value;
     const images    = document.getElementById('opt-images').checked;
     const numbering = document.getElementById('opt-numbering').checked;
@@ -605,7 +619,7 @@ System.out.println("Hello, md2docu!");
         data = await conversionJson(`/api/convert/${format}/url`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url, pageSize, linkStrategy: link, includeImages: images, numberHeadings: numbering, generateToc: toc })
+          body: JSON.stringify({ url, pageSize, pageOrientation, linkStrategy: link, includeImages: images, numberHeadings: numbering, generateToc: toc })
         });
       } else if (activeTab === 'docx2md') {
         if (!selectedDocxFile) { alert('.docx 파일을 선택해 주세요.'); setLoading(false); return; }
@@ -619,13 +633,14 @@ System.out.println("Hello, md2docu!");
         data = await conversionJson(`/api/convert/${format}/text`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ markdown, pageSize, linkStrategy: link, includeImages: images, numberHeadings: numbering, generateToc: toc })
+          body: JSON.stringify({ markdown, pageSize, pageOrientation, linkStrategy: link, includeImages: images, numberHeadings: numbering, generateToc: toc })
         });
       } else {
         if (!selectedFile) { alert('파일을 선택해 주세요.'); setLoading(false); return; }
         const form = new FormData();
         form.append('file', selectedFile);
         form.append('pageSize', pageSize);
+        form.append('pageOrientation', pageOrientation);
         form.append('linkStrategy', link);
         form.append('includeImages', images);
         form.append('numberHeadings', numbering);
@@ -640,6 +655,15 @@ System.out.println("Hello, md2docu!");
       setLoading(false);
     }
   });
+
+  function updatePageSizeLabels() {
+    const landscape = document.getElementById('opt-orientation').value === 'landscape';
+    const sizes = document.getElementById('opt-pagesize').options;
+    sizes[0].textContent = landscape ? 'A4 (297 x 210 mm)' : 'A4 (210 x 297 mm)';
+    sizes[1].textContent = landscape ? 'Letter (279.4 x 215.9 mm)' : 'Letter (215.9 x 279.4 mm)';
+  }
+  document.getElementById('opt-orientation').addEventListener('change', updatePageSizeLabels);
+  updatePageSizeLabels();
 
   async function conversionJson(url, options) {
     const response = await fetch(url, options);

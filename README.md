@@ -6,7 +6,7 @@ Markdown을 **PDF / DOCX**로 변환하고 **DOCX를 Markdown으로 역변환**�
 
 - Markdown 텍스트·MD/ZIP·공개 URL → PDF/DOCX
 - DOCX → Markdown·이미지 ZIP·H2 기준 챕터 분리
-- 목차·제목 번호·링크/이미지 옵션, 출력 설정, HTML 미리보기와 변환 경고
+- 용지 크기·방향, 목차·제목 번호·링크/이미지 옵션, 출력 설정, HTML 미리보기와 변환 경고
 
 | 문서 | 내용 |
 |------|------|

@@ -53,9 +53,9 @@ public class DocxConverter {
 
     public byte[] convert(String html, ConvertOptions options, LocalImagePaths imagePaths, List<ConvertWarning> warnings) throws IOException {
         UserSettings snapshot = new UserSettings(settingsService.get());
-        PageLayout.validate(options.getPageSize(), snapshot);
+        PageLayout.Layout layout = PageLayout.validate(options.getPageSize(), options.getPageOrientation(), snapshot);
         try (XWPFDocument doc = new XWPFDocument()) {
-            setupDefaultStyles(doc, options, snapshot);
+            setupDefaultStyles(doc, options, snapshot, layout);
 
             Document jsoupDoc = Jsoup.parse(html);
             Bookmarks bookmarks = new Bookmarks(jsoupDoc.body());
@@ -222,7 +222,7 @@ public class DocxConverter {
         };
     }
 
-    private static int mmToTwips(int mm) {
+    private static int mmToTwips(double mm) {
         return (int) Math.round(mm * 1440.0 / 25.4);
     }
 
@@ -575,7 +575,7 @@ public class DocxConverter {
 
     // ── 기본 스타일 ──────────────────────────────────────────────────────────
 
-    private void setupDefaultStyles(XWPFDocument doc, ConvertOptions options, UserSettings settings) {
+    private void setupDefaultStyles(XWPFDocument doc, ConvertOptions options, UserSettings settings, PageLayout.Layout layout) {
         XWPFStyles styles = doc.createStyles();
         CTStyle normal = CTStyle.Factory.newInstance();
         normal.setStyleId("Normal");
@@ -629,19 +629,15 @@ public class DocxConverter {
 
         CTSectPr sectPr = body.addNewSectPr();
         CTPageSz pgSz = sectPr.addNewPgSz();
-        if ("LETTER".equalsIgnoreCase(options.getPageSize())) {
-            pgSz.setW(BigInteger.valueOf(Twips.LETTER_WIDTH));
-            pgSz.setH(BigInteger.valueOf(Twips.LETTER_HEIGHT));
-        } else {
-            pgSz.setW(BigInteger.valueOf(Twips.A4_WIDTH));
-            pgSz.setH(BigInteger.valueOf(Twips.A4_HEIGHT));
-        }
+        pgSz.setW(BigInteger.valueOf(mmToTwips(layout.widthMm())));
+        pgSz.setH(BigInteger.valueOf(mmToTwips(layout.heightMm())));
+        if ("landscape".equalsIgnoreCase(options.getPageOrientation())) pgSz.setOrient(STPageOrientation.LANDSCAPE);
 
         CTPageMar pgMar = sectPr.addNewPgMar();
-        pgMar.setTop(BigInteger.valueOf(mmToTwips(settings.getMarginTopMm())));
-        pgMar.setBottom(BigInteger.valueOf(mmToTwips(settings.getMarginBottomMm())));
-        pgMar.setLeft(BigInteger.valueOf(mmToTwips(settings.getMarginLeftMm())));
-        pgMar.setRight(BigInteger.valueOf(mmToTwips(settings.getMarginRightMm())));
+        pgMar.setTop(BigInteger.valueOf(mmToTwips(layout.topMm())));
+        pgMar.setBottom(BigInteger.valueOf(mmToTwips(layout.bottomMm())));
+        pgMar.setLeft(BigInteger.valueOf(mmToTwips(layout.leftMm())));
+        pgMar.setRight(BigInteger.valueOf(mmToTwips(layout.rightMm())));
     }
 
     // ── 레이아웃 상수 ─────────────────────────────────────────────────────────
@@ -656,10 +652,6 @@ public class DocxConverter {
         static final int SPACE_TOC_BEFORE  = 200; // 목차 블록 앞 여백
         static final int SPACE_TOC_AFTER   = 280; // 목차 블록 뒤 여백
         static final int SPACE_TOC_TITLE   = 100; // 목차 제목 뒤 간격
-        static final int A4_WIDTH          = 11906; // 210mm
-        static final int A4_HEIGHT         = 16838; // 297mm
-        static final int LETTER_WIDTH      = 12240; // 8.5 in
-        static final int LETTER_HEIGHT     = 15840; // 11 in
         static final int BORDER_QUOTE_SZ   = 16;    // 인용문 왼쪽 선 굵기 (1/8pt)
         static final int BORDER_HR_SZ      = 6;     // 수평선 굵기 (1/8pt)
         static final int CELL_MARGIN       = 108;

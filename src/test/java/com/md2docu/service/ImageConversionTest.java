@@ -190,6 +190,22 @@ class ImageConversionTest {
         assertThat(warnings).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"A4", "LETTER"})
+    void fitsTallImagesInTheRotatedLandscapeBody(String pageSize) throws Exception {
+        narrowPage(pageSize);
+        options.setPageOrientation("landscape");
+        double bodyHeight = ("LETTER".equals(pageSize) ? 215.9 : 210) * 72 / 25.4 - 30 * 72 / 25.4;
+        String html = "<p><img src='" + TestImages.dataUri(TestImages.raster("png", 600, 2400)) + "'></p>";
+        try (var document = docx(html)) {
+            assertThat(extent(document.getParagraphs().get(0)).getHeight()).isLessThanOrEqualTo(bodyHeight + 1);
+        }
+        try (var document = pdf(html)) {
+            assertThat(drawnImages(document).get(0).getHeight()).isLessThanOrEqualTo(bodyHeight + 1);
+        }
+        assertThat(warnings).isEmpty();
+    }
+
     @Test
     void subtractsListIndentationAndKeepsThinImagesNonzero() throws Exception {
         narrowPage("LETTER");

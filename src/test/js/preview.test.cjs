@@ -417,5 +417,56 @@ test('preview status and option limitations are accessible and present in the ac
   assert.match(template, /class="[^"]*preview-label"[^>]*tabindex="0"[^>]*aria-describedby="preview-help"/);
   assert.match(template, /id="preview-help"[^>]*role="tooltip"/);
   assert.match(template, /입력 텍스트와 소제목 번호 옵션만 반영/);
-  assert.match(template, /목차·이미지 포함·링크 처리·페이지 크기·출력 설정은 최종 PDF\/DOCX에만 적용/);
+  assert.match(template, /목차·이미지 포함·링크 처리·페이지 크기와 방향·출력 설정은 최종 PDF\/DOCX에만 적용/);
+});
+
+test('page dimensions follow the selected orientation', () => {
+  const orientation = { value: 'portrait', addEventListener(event, handler) { this.change = handler; } };
+  const size = { options: [{}, {}] };
+  const document = { getElementById(id) { return id === 'opt-orientation' ? orientation : size; } };
+  vm.runInNewContext(section('  function updatePageSizeLabels()', '  async function conversionJson(url, options) {'), { document });
+  assert.equal(size.options[0].textContent, 'A4 (210 x 297 mm)');
+  assert.equal(size.options[1].textContent, 'Letter (215.9 x 279.4 mm)');
+  orientation.value = 'landscape';
+  orientation.change();
+  assert.equal(size.options[0].textContent, 'A4 (297 x 210 mm)');
+  assert.equal(size.options[1].textContent, 'Letter (279.4 x 215.9 mm)');
+  orientation.value = 'portrait';
+  orientation.change();
+  assert.equal(size.options[0].textContent, 'A4 (210 x 297 mm)');
+  assert.equal(size.options[1].textContent, 'Letter (215.9 x 279.4 mm)');
+});
+
+test('all Markdown input modes send the selected page orientation', async () => {
+  for (const mode of ['editor', 'url', 'file']) {
+    let handler;
+    let request;
+    const values = {
+      'opt-format': { value: 'docx' }, 'opt-pagesize': { value: 'LETTER' },
+      'opt-orientation': { value: 'landscape' }, 'opt-link': { value: 'keep' },
+      'opt-images': { checked: true }, 'opt-numbering': { checked: false },
+      'opt-toc': { checked: false }, 'editor': { value: '# Test' },
+      'url-input': { value: 'https://example.com/doc.md' },
+      'btn-convert': { addEventListener(event, callback) { handler = callback; } }
+    };
+    const document = {
+      getElementById(id) { return values[id]; },
+      querySelector() { return { dataset: { tab: mode } }; }
+    };
+    class FormData {
+      constructor() { this.values = {}; }
+      append(key, value) { this.values[key] = value; }
+    }
+    const context = {
+      document, FormData, selectedFile: { name: 'doc.md' },
+      hideResults() {}, setLoading() {}, showResult() {}, showError(error) { throw new Error(error); },
+      async conversionJson(url, options) { request = { url, options }; return {}; }
+    };
+    vm.runInNewContext(section("  document.getElementById('btn-convert').addEventListener",
+      '  function updatePageSizeLabels()'), context);
+    await handler();
+    const body = mode === 'file' ? request.options.body.values : JSON.parse(request.options.body);
+    assert.equal(body.pageSize, 'LETTER');
+    assert.equal(body.pageOrientation, 'landscape');
+  }
 });

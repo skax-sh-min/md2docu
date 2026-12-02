@@ -61,7 +61,7 @@ public class PdfConverter {
 
     public byte[] convert(String html, ConvertOptions options, LocalImagePaths imagePaths, List<ConvertWarning> warnings) throws IOException {
         UserSettings snapshot = new UserSettings(settingsService.get());
-        PageLayout.validate(options.getPageSize(), snapshot);
+        PageLayout.Layout layout = PageLayout.validate(options.getPageSize(), options.getPageOrientation(), snapshot);
         var fontFamilies = FontFamilies.parse(snapshot.getBodyFontFamily());
         Document sanitized = sanitizeForPdf(html);
         var koreanCharacters = sanitized.text().codePoints()
@@ -69,7 +69,7 @@ public class PdfConverter {
             .boxed().collect(Collectors.toSet());
         processImages(sanitized, options, imagePaths, warnings);
         processLinks(sanitized, options, warnings);
-        String fullHtml = wrapHtml(sanitized.body().html(), buildCss(options, snapshot, FontFamilies.toCss(fontFamilies)));
+        String fullHtml = wrapHtml(sanitized.body().html(), buildCss(options, snapshot, layout, FontFamilies.toCss(fontFamilies)));
 
         Document jsoupDoc = Jsoup.parse(fullHtml);
         jsoupDoc.outputSettings().syntax(Document.OutputSettings.Syntax.xml);
@@ -192,13 +192,12 @@ public class PdfConverter {
             + "</head>\n<body>\n" + body + "\n</body>\n</html>";
     }
 
-    private String buildCss(ConvertOptions options, UserSettings s, String fontFamilyCss) {
-        String margin = s.getMarginTopMm() + "mm " + s.getMarginRightMm() + "mm "
-                      + s.getMarginBottomMm() + "mm " + s.getMarginLeftMm() + "mm";
-        double pageHeight = "LETTER".equalsIgnoreCase(options.getPageSize()) ? 792 : 841.9;
-        double imageHeight = Math.max(1, pageHeight
-            - (s.getMarginTopMm() + s.getMarginBottomMm()) * 72.0 / 25.4 - 16);
-        return "@page { size: " + options.getPageSize().toUpperCase() + "; margin: " + margin + "; }\n"
+    private String buildCss(ConvertOptions options, UserSettings s, PageLayout.Layout layout, String fontFamilyCss) {
+        String margin = layout.topMm() + "mm " + layout.rightMm() + "mm "
+                      + layout.bottomMm() + "mm " + layout.leftMm() + "mm";
+        double imageHeight = Math.max(1, (layout.heightMm() - layout.topMm() - layout.bottomMm()) * 72.0 / 25.4 - 16);
+        String orientation = "landscape".equalsIgnoreCase(options.getPageOrientation()) ? " landscape" : "";
+        return "@page { size: " + options.getPageSize().toUpperCase(Locale.ROOT) + orientation + "; margin: " + margin + "; }\n"
             + "body { margin: 0; font-family: " + fontFamilyCss + "; font-size: " + s.getBodyFontSizePt() + "pt; line-height: " + s.getLineHeight() + "; color: #333; }\n"
             + "h1 { font-size: " + s.getH1FontSizePt() + "pt; }\n"
             + "h2 { font-size: " + s.getH2FontSizePt() + "pt; }\n"

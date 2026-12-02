@@ -11,17 +11,21 @@
     .app-container { max-width: none; padding-top: .75rem; --bs-gutter-x: .75rem; }
     @media (max-width: 575.98px) { .conversion-checks { font-size: .875rem; } }
     .conversion-break { display: none; }
-    @media (min-width: 800px) and (max-width: 1599.98px) {
+    @media (min-width: 576px) { .app-container { max-width: calc((100% + 540px) / 2); } }
+    @media (min-width: 768px) {
+      .app-container { max-width: calc((100% + 720px) / 2); }
       .row > .conversion-break { display: block; flex-basis: 100%; height: 0; margin: 0; padding: 0; }
       .row > .conversion-checks { width: auto; }
       .row > #orientation-help { flex: 1 1 0; width: auto; min-width: 0; align-self: center; }
     }
-    @media (min-width: 1600px) { .row > .conversion-checks { width: 25%; } }
-    @media (min-width: 576px) { .app-container { max-width: calc((100% + 540px) / 2); } }
-    @media (min-width: 768px) { .app-container { max-width: calc((100% + 720px) / 2); } }
     @media (min-width: 992px) { .app-container { max-width: calc((100% + 960px) / 2); } }
     @media (min-width: 1200px) { .app-container { max-width: calc((100% + 1140px) / 2); } }
-    @media (min-width: 1400px) { .app-container { max-width: calc((100% + 1320px) / 2); } }
+    @media (min-width: 1400px) {
+      .app-container { max-width: calc((100% + 1320px) / 2); }
+      .row > .conversion-break { display: none; }
+      .row > .conversion-checks { width: 33.333333%; }
+      .row > #orientation-help { flex: 0 0 auto; width: 100%; align-self: auto; }
+    }
     .editor-wrap { position: relative; }
     .preview-label { position: relative; cursor: help; }
     .preview-help {
@@ -220,7 +224,7 @@ System.out.println("Hello, md2docu!");
     <div class="card-body py-3">
       <div id="pdf-warning" class="alert alert-warning py-2 mb-3 d-none" role="status" aria-live="polite"></div>
       <div class="row g-3 align-items-end">
-        <div class="col-sm-2">
+        <div class="col-sm-2 col-xxl-1">
           <label class="form-label small">출력 형식</label>
           <select class="form-select form-select-sm" id="opt-format">
             <option value="pdf">PDF</option>

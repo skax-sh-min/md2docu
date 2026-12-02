@@ -1,6 +1,6 @@
 # md2docu 운영자 매뉴얼
 
-배포된 md2docu의 실행 설정, 점검·복구, UI/API 사용법과 변환 제한을 설명합니다. 소스코드 빌드·테스트·GitHub 릴리즈·기본 실행은 [README.md](README.md)를 참고하세요. 명령은 **Bash를 우선**으로 안내하고 Windows PowerShell 예제를 이어서 제공합니다. Bash 예제는 Linux/macOS 기준이며, 프로젝트 루트에서 실행하고 JAR 이름·설치 경로는 배포 환경에 맞춰 바꾸세요. Windows의 Git Bash·WSL은 Java 실행 환경과 경로도 함께 확인하세요. Bash API 예제에는 `curl` 7.76 이상과 `jq`, 샘플 ZIP 생성에는 `zip`이 필요합니다.
+배포된 md2docu의 실행 설정, 점검·복구, UI/API 사용법과 변환 제한을 설명합니다. 소스코드 빌드·테스트·GitHub 릴리즈·기본 실행은 [README.md](README.md)를 참고하세요. 명령은 **Bash를 우선**으로 안내하고 Windows PowerShell 예제를 이어서 제공합니다. Bash 예제는 Linux/macOS 기준이며, 프로젝트 루트에서 실행하고 JAR 이름의 `<version>`과 설치 경로는 배포 환경에 맞춰 바꾸세요. Windows의 Git Bash·WSL은 Java 실행 환경과 경로도 함께 확인하세요. Bash API 예제에는 `curl` 7.76 이상과 `jq`, 샘플 ZIP 생성에는 `zip`이 필요합니다.
 
 ## 목차
 
@@ -49,7 +49,7 @@
 **Bash**
 
 ```bash
-java -Xms256m -Xmx1g -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
+java -Xms256m -Xmx1g -jar "./target/md2docu-<version>.jar" \
     --server.address=127.0.0.1 \
     --server.port=9090
 ```
@@ -57,7 +57,7 @@ java -Xms256m -Xmx1g -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
 **PowerShell**
 
 ```powershell
-java -Xms256m -Xmx1g -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
+java -Xms256m -Xmx1g -jar ".\target\md2docu-<version>.jar" `
     --server.address=127.0.0.1 `
     --server.port=9090
 ```
@@ -71,14 +71,14 @@ JAR에 포함된 기본값은 [application.properties](src/main/resources/applic
 **Bash**
 
 ```bash
-java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
+java -jar "./target/md2docu-<version>.jar" \
     "--spring.config.additional-location=file:/opt/md2docu/config/operator.properties"
 ```
 
 **PowerShell**
 
 ```powershell
-java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
+java -jar ".\target\md2docu-<version>.jar" `
     "--spring.config.additional-location=file:C:/md2docu/config/operator.properties"
 ```
 
@@ -91,14 +91,14 @@ java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
 **Bash**
 
 ```bash
-java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
+java -jar "./target/md2docu-<version>.jar" \
     "--logging.file.name=/var/log/md2docu/md2docu.log"
 ```
 
 **PowerShell**
 
 ```powershell
-java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
+java -jar ".\target\md2docu-<version>.jar" `
     "--logging.file.name=C:\md2docu\logs\md2docu.log"
 ```
 
@@ -170,7 +170,7 @@ $info | ConvertTo-Json -Depth 6
 - 입력이 바뀐 순간부터 이전 요청을 무효화합니다. `AbortController`로 취소를 시도하고 요청 순번도 검사하므로, 취소를 무시한 응답이나 늦은 JSON 본문·오류가 최신 결과와 상태를 덮어쓰지 않습니다. 클라이언트 취소가 서버의 처리 중단까지 보장하지는 않습니다.
 - 갱신 대기·처리 중·실패 상태를 별도로 표시합니다. **마지막 정상 결과는 유지하되 현재 입력과 다를 수 있는 이전 결과임을 표시**합니다. 처음부터 성공 결과가 없다면 내용 없는 화면에 오류 상태를 안내합니다.
 - 실패하면 **미리보기 다시 시도** 버튼으로 현재 입력·번호 옵션을 다시 요청할 수 있습니다. 정상 응답은 `html`이 문자열인 객체여야 하며, 잘못된 구조·JSON·HTTP·통신 오류를 성공 결과로 처리하지 않습니다. 빈 입력과 빈 HTML 문자열은 정상입니다.
-- 빠른 미리보기에는 **입력 텍스트와 소제목 번호만** 반영합니다. 목차·이미지 포함·링크 처리·페이지 크기·출력 설정은 최종 PDF/DOCX에만 적용됩니다. 로컬 이미지는 미리보기에서 보이지 않을 수 있으며 최종 페이지 배치를 재현하지 않습니다.
+- **미리보기** 제목에 마우스를 올리거나 키보드로 포커스하면 적용 범위 안내가 표시됩니다. 빠른 미리보기에는 **입력 텍스트와 소제목 번호만** 반영합니다. 목차·이미지 포함·링크 처리·페이지 크기와 방향·출력 설정은 최종 PDF/DOCX에만 적용됩니다. 로컬 이미지는 미리보기에서 보이지 않을 수 있으며 최종 페이지 배치를 재현하지 않습니다.
 
 ### 목차·제목 번호 규칙
 
@@ -220,7 +220,7 @@ ZIP 범위 밖으로 벗어나는 참조는 읽지 않고 `IMAGE_NOT_FOUND` 경�
 
 여러 MD가 있으면 가장 얕은 경로의 문서 하나를 선택하며, 같은 깊이의 문서 선택은 명시적으로 보장하지 않습니다. 일부 이미지 형식에는 알려진 제한이 있습니다.
 
-업로드는 `.md`·`.zip`만 받으며 확장자는 대소문자를 구분하지 않습니다. Markdown 파일은 UTF-8이어야 하고 BOM은 허용합니다. 빈 파일·공백뿐인 Markdown·손상된 ZIP은 거부합니다. 다운로드명에는 클라이언트 폴더 경로를 제외한 원본 이름의 대소문자와 한글을 보존하며, 제어문자와 파일명으로 사용할 수 없는 문자는 제거합니다.
+업로드는 `.md`·`.zip`만 받으며 확장자는 대소문자를 구분하지 않습니다. Markdown 파일은 UTF-8이어야 하고 BOM은 허용합니다. 빈 파일·공백뿐인 Markdown·손상된 ZIP은 거부합니다. 다운로드명은 MD 파일명 또는 ZIP 안에서 선택된 MD 파일명을 기준으로 하며 클라이언트 폴더 경로를 제외하고 대소문자와 한글을 보존합니다. 제어문자와 파일명으로 사용할 수 없는 문자는 제거합니다. DOCX 역변환에서는 파일명 공백을 밑줄로 바꿉니다.
 
 ### DOCX 역변환 결과
 
@@ -276,7 +276,8 @@ MD 파일만 업로드하면 함께 저장된 로컬 PNG를 읽을 수 없습니
 
 ### URL 입력
 
-- GitHub의 `blob` 링크와 `gitlab.com`의 파일 링크를 Raw URL로 변환합니다.
+- `https://github.com/`의 `blob` 링크와 `https://gitlab.com/`의 `/-/blob/` 링크를 Raw URL로 변환합니다.
+- HTTP(S)만 허용하며 URL의 자격 증명과 내부 네트워크 주소는 거부합니다. URL로 가져온 Markdown의 상대 이미지 주소는 Raw 문서 URL을 기준으로 해석합니다.
 - URL 경로가 `.md` 또는 `.zip`으로 끝나야 하며, 확장자는 다운로드 전에 확인합니다. 다운로드 최대 크기는 10MiB(10,485,760바이트)입니다.
 - HTTP 리다이렉트는 따라가지 않습니다. 리다이렉트 오류 시 최종 Raw URL을 직접 사용하세요.
 - 로그인·인증 헤더가 필요한 비공개 문서 가져오기는 지원하지 않습니다.
@@ -312,6 +313,7 @@ result=$(curl --fail-with-body --silent --show-error \
 {
   "markdown": "# 제목\n\n내용입니다.",
   "pageSize": "A4",
+  "pageOrientation": "portrait",
   "includeImages": true,
   "linkStrategy": "keep",
   "generateToc": false,
@@ -331,6 +333,7 @@ curl --fail-with-body --silent --show-error \
 $body = @{
     markdown = "# 제목`n`n내용입니다."
     pageSize = "A4"
+    pageOrientation = "portrait"
     includeImages = $true
     linkStrategy = "keep"
     generateToc = $false
@@ -369,6 +372,7 @@ Invoke-WebRequest `
 curl --fail-with-body --silent --show-error http://localhost:8080/api/convert/docx \
     -F "file=@./document.md" \
     -F "pageSize=A4" \
+    -F "pageOrientation=portrait" \
     -F "linkStrategy=warn"
 
 # ZIP → PDF
@@ -388,6 +392,7 @@ curl --fail-with-body --silent --show-error http://localhost:8080/api/convert/md
 curl.exe -X POST http://localhost:8080/api/convert/docx `
     -F "file=@.\document.md" `
     -F "pageSize=A4" `
+    -F "pageOrientation=portrait" `
     -F "linkStrategy=warn"
 
 # ZIP → PDF
@@ -431,7 +436,8 @@ Invoke-RestMethod `
 
 | 옵션 | API 기본값 | 설명 |
 |------|------------|------|
-| `pageSize` | `A4` | `A4`, `LETTER`. 대소문자와 앞뒤 공백 정규화 |
+| `pageSize` | `A4` | `A4`(210×297mm), `LETTER`(215.9×279.4mm). 세로 기준 크기, 대소문자와 앞뒤 공백 정규화 |
+| `pageOrientation` | `portrait` | `portrait`(세로), `landscape`(가로). 대소문자와 앞뒤 공백 정규화 |
 | `includeImages` | `true` | 이미지 임베드 여부 |
 | `linkStrategy` | `keep` | `keep`, `warn`, `ignore`. 대소문자와 앞뒤 공백 정규화 |
 | `remoteImageTimeout` | `5000` | 이미지 요청 제한(ms), 텍스트·파일·URL 공통. 1000~30000ms 범위 밖이면 가장 가까운 경계값으로 보정 |
@@ -500,6 +506,8 @@ Word/LibreOffice에서 링크 내부 이미지 클릭과 외부·로컬·북마�
 
 여백은 기존과 같이 각 5~100mm 범위로 보정한 뒤 조합을 검증합니다. 정수 여백을 두 용지에 모두 적용하려면 좌우 합계는 최대 30mm, 상하 합계는 최대 29mm여야 합니다. 기준 미달 시 저장·변환 API는 안내 문구를 담은 HTTP 400 `{"error":"..."}`를 반환합니다.
 
+위 크기와 저장 여백은 세로 방향 기준입니다. 가로 방향에서는 용지와 여백을 시계 방향으로 함께 회전하므로 기존 왼쪽·위쪽·오른쪽·아래쪽 여백이 각각 가로 용지의 위쪽·오른쪽·아래쪽·왼쪽에 적용됩니다. 최소 본문 영역도 **250×180mm**로 회전합니다. UI의 페이지 크기는 선택한 방향의 너비×높이로 표시합니다.
+
 기존 파일의 여백은 **자동 변경하지 않습니다**. 예전 기본값인 좌우 25mm·상하 20mm는 조회할 수 있지만 저장·변환 시 거부됩니다. 출력 설정을 열어 여백을 줄이거나 **기본값으로 → 저장**을 실행하세요.
 
 ## 크기 제한과 결과 보관
@@ -525,7 +533,7 @@ URL 다운로드는 본문이 멈추거나 조금씩 계속 도착해도 같은 
 **Bash**
 
 ```bash
-java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
+java -jar "./target/md2docu-<version>.jar" \
     --spring.servlet.multipart.max-file-size=200MB \
     --spring.servlet.multipart.max-request-size=210MB \
     --app.zip.max-extract-bytes=367001600 \
@@ -538,7 +546,7 @@ java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
 **PowerShell**
 
 ```powershell
-java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
+java -jar ".\target\md2docu-<version>.jar" `
     --spring.servlet.multipart.max-file-size=200MB `
     --spring.servlet.multipart.max-request-size=210MB `
     --app.zip.max-extract-bytes=367001600 `
@@ -586,31 +594,33 @@ PDF는 HTML 정제와 주소 검증을 유지하고, 로컬 파일명의 URL 디
 
 ### PDF 글꼴 검사와 한글 안내
 
-[application.properties](src/main/resources/application.properties)의 `app.pdf.font.paths`에 `경로|패밀리명`을 쉼표로 구분해 지정합니다. **서버 시작 시 실제 PDFBox 로딩·임베딩 준비와 기본 한글 샘플 인코딩을 검사**하며, 파일 존재나 OS 이름만으로 지원 여부를 추정하지 않습니다. 기본 후보 경로가 있어도 해당 서버 계정이 읽을 수 있는 실제 파일을 설정해야 합니다.
+[application.properties](src/main/resources/application.properties)의 `app.pdf.font.paths`를 설정하지 않으면 **서버 OS별 기본 후보 경로만** 확인합니다. Windows는 `%SystemRoot%\Fonts`의 맑은 고딕, Linux는 `/usr/share/fonts/truetype/noto`와 `/usr/share/fonts/opentype/noto`의 Noto Sans CJK 및 `/usr/share/fonts/truetype/nanum`의 나눔고딕, macOS는 서버 계정의 `~/Library/Fonts`에 있는 맑은 고딕과 시스템의 Apple SD Gothic Neo가 후보입니다. 알 수 없는 OS에서는 기본 후보를 사용하지 않습니다.
+
+`app.pdf.font.paths`에 `경로|패밀리명`을 쉼표로 구분해 지정하면 기본 후보를 대체합니다. 빈 값(`--app.pdf.font.paths=`)은 자동 후보를 끕니다. **서버 시작 시 실제 PDFBox 로딩·임베딩 준비와 기본 한글 샘플 인코딩을 검사**하며, 파일 존재나 OS 이름만으로 한글 지원 여부를 판단하지 않습니다.
 
 - TrueType 윤곽선의 TTF·TTC를 지원합니다. TTC는 각 글꼴 면을 따로 검사·등록하고, 메타데이터의 굵기와 기울임을 사용합니다. 같은 패밀리의 보통·굵은 TTF도 각각의 weight로 등록합니다.
 - CFF 윤곽선, 손상된 파일, 임베딩할 수 없는 글꼴 면은 제외하고 진단합니다. `.ttc`라는 확장자나 Noto라는 이름만으로 지원한다고 판단하지 않습니다. 일부 Noto Sans CJK 배포본은 CFF 컬렉션이므로 실제 검사 결과를 확인하고, 필요하면 사용 권한이 있는 TrueType 윤곽선 한글 글꼴을 지정하세요.
 - 기본 한글 샘플은 `가나다라마바사아자차카타파하한글힣`입니다. 샘플 통과는 해당 설정 후보의 제한된 검사 결과이며 **모든 한글·다른 문자·선택한 CSS 글꼴·최종 레이아웃의 표시 보장이 아닙니다**.
-- 본문 설정의 패밀리 목록에 등록한 별칭을 포함하세요. 코드 블록은 기존 Courier 계열 뒤에 본문 글꼴을 대체 글꼴로 연결해 한글을 표시합니다.
+- 본문 설정에 등록한 별칭을 쉼표로 구분해 넣으세요. 글꼴 이름에는 문자·숫자·공백·밑줄·하이픈·마침표를 사용할 수 있고, 이름을 따옴표로 감싸도 됩니다. CSS 선언은 허용하지 않습니다. 코드 블록은 기존 Courier 계열 뒤에 본문 글꼴을 대체 글꼴로 연결해 한글을 표시합니다.
 - 글꼴 파일과 설정을 바꾼 뒤에는 서버를 재시작하세요. 시작 시 검사 결과와 변환 중 실제 로딩은 구분하며, 이후 파일 삭제·등록 실패는 변환 경고로 알립니다.
 
-Linux는 사용 권한이 있는 TrueType 한글 글꼴을 시스템 패키지나 배포 과정에서 설치하고 실제 경로를 지정합니다. 예를 들어 NanumGothic TTF를 설치했다면 다음과 같이 기본 본문 패밀리 목록에 있는 별칭으로 등록할 수 있습니다. 경로는 배포판마다 다르며 이 예제는 설치 명령이나 파일 존재를 보장하지 않습니다.
+Linux에서 배포판의 Noto Sans CJK가 CFF 컬렉션이라 제외되면 TrueType 나눔고딕(예: Debian의 `fonts-nanum`)을 사용하세요. 기본 경로의 나눔고딕은 자동 등록됩니다. 경로가 다르면 다음처럼 실제 파일을 지정합니다.
 
 **Bash**
 
 ```bash
-java -jar ./target/md2docu-0.1.4-SNAPSHOT.jar \
-  "--app.pdf.font.paths=/usr/share/fonts/truetype/nanum/NanumGothic.ttf|Noto Sans CJK,/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf|Noto Sans CJK"
+java -jar "./target/md2docu-<version>.jar" \
+  "--app.pdf.font.paths=/usr/share/fonts/truetype/nanum/NanumGothic.ttf|Nanum Gothic,/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf|Nanum Gothic"
 ```
 
 **PowerShell:** Windows에 설치된 맑은 고딕의 보통·굵은 글꼴을 같은 패밀리로 등록하는 예제입니다.
 
 ```powershell
-java -jar .\target\md2docu-0.1.4-SNAPSHOT.jar `
+java -jar ".\target\md2docu-<version>.jar" `
     "--app.pdf.font.paths=C:\Windows\Fonts\malgun.ttf|Malgun Gothic,C:\Windows\Fonts\malgunbd.ttf|Malgun Gothic"
 ```
 
-macOS도 설치된 한글 TTF·TrueType TTC의 실제 경로를 지정하고 서버 실행 계정의 읽기 권한을 확인하세요. 개발자 개인 홈 경로나 OS 기본 글꼴 이름만 믿고 배포하지 마세요. **글꼴 파일은 프로젝트에 포함하지 않으며 자동 설치·다운로드하지 않습니다.** 사용·임베딩 권한은 배포자가 확인해야 합니다.
+기본 후보가 없거나 검사에 실패하면 서버 실행 계정이 읽을 수 있는 한글 TTF·TrueType TTC를 직접 지정하세요. 기존에 저장한 본문 글꼴 목록에는 새 패밀리가 자동으로 추가되지 않으므로 필요한 경우 설정에서 추가하세요. **글꼴 파일은 프로젝트에 포함하지 않으며 자동 설치·다운로드하지 않습니다.** 사용·임베딩 권한은 배포자가 확인해야 합니다.
 
 `GET /api/system/info`는 기존 boolean `pdfKoreanWarning`을 유지하며 다음 정보를 추가합니다. 경고 여부는 기본 한글 샘플을 지원하는 사용 가능한 면이 있는지로 계산합니다. 서버의 절대 파일 경로는 응답에 포함하지 않습니다.
 
@@ -626,8 +636,8 @@ PDF 선택 시 상태 확인 중·조회 실패·한글 글꼴 없음·샘플 �
 
 | 변환 경고 | 의미 |
 |-----------|------|
-| `PDF_FONT_UNAVAILABLE` | 잘못된/손상된 설정 글꼴 또는 변환 중 실제 로딩·등록 실패. 대상은 패밀리명 |
-| `PDF_KOREAN_FONT_UNAVAILABLE` | 원본 본문에 한글이 있지만 기본 샘플을 지원하는 글꼴이 등록되지 않음 |
+| `PDF_FONT_UNAVAILABLE` | 잘못된/손상된 명시적 설정 글꼴 또는 변환 중 실제 로딩·등록 실패. 시작 시 제외된 자동 후보는 글꼴 진단에서 확인 |
+| `PDF_KOREAN_FONT_UNAVAILABLE` | 원본 본문의 한글 문자 중 선택한 패밀리에서 등록된 글꼴로 인코딩할 수 없는 문자가 있음 |
 
 합의한 정책대로 글꼴 경고가 있어도 PDF 변환은 계속합니다. 결과의 한글이 누락될 수 있으므로 경고를 확인하고 글꼴을 설정하거나 DOCX를 사용하세요. 이미지 실패 등으로 자동 생성한 한글 안내문 때문에 원본이 영문인 문서에 추가 한글 경고를 만들지는 않습니다.
 

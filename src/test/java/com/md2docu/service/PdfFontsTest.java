@@ -57,6 +57,19 @@ class PdfFontsTest {
     }
 
     @Test
+    void reportsRejectedAutomaticCandidatesInDiagnosticsWithoutWarningOnEnglishConversions() throws IOException {
+        Path fontsDirectory = Files.createDirectory(directory.resolve("Fonts"));
+        Files.write(fontsDirectory.resolve("malgun.ttf"), new byte[]{1, 2, 3, 4, 5});
+        var fonts = new FontService();
+        fonts.detectFonts("Windows", directory.toString(), "");
+        assertThat(fonts.getStatus().issues()).contains(new FontService.FontIssue("Malgun Gothic", "LOAD_FAILED"));
+
+        converter(fonts, new UserSettings()).convert("<p>Still readable</p>", new ConvertOptions(), null, warnings);
+
+        assertThat(warnings).isEmpty();
+    }
+
+    @Test
     void removalAfterStartupIsReportedInsteadOfSilentlySkippingRegistration() throws IOException {
         Path latin = directory.resolve("latin.ttf");
         try (var source = getClass().getResourceAsStream("/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf")) {
@@ -121,6 +134,22 @@ class PdfFontsTest {
             assertThat(new PDFRenderer(document).renderImageWithDPI(0, 72).getWidth()).isGreaterThan(500);
         }
         assertThat(warnings).isEmpty();
+    }
+
+    @Test
+    void warnsWhenDetectedKoreanFontIsNotInTheSelectedFamilies() throws IOException {
+        Path regular = installed("test.pdf.korean.regular", "C:\\Windows\\Fonts\\malgun.ttf");
+        FontService fonts = detect(regular + "|Verified Korean");
+        assertThat(fonts.getStatus().koreanSampleSupported()).isTrue();
+        var settings = new UserSettings();
+        settings.setBodyFontFamily("Arial, sans-serif");
+
+        byte[] pdf = converter(fonts, settings).convert("<p>한글 가나다</p>", new ConvertOptions(), null, warnings);
+
+        try (var document = Loader.loadPDF(pdf)) {
+            assertThat(new PDFTextStripper().getText(document)).doesNotContain("한글 가나다");
+        }
+        assertThat(warnings).singleElement().extracting(ConvertWarning::getType).isEqualTo("PDF_KOREAN_FONT_UNAVAILABLE");
     }
 
     private static Path installed(String property, String fallback) {

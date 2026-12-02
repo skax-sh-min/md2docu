@@ -10,7 +10,7 @@ import java.util.Set;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ConversionRequest(
-    JsonNode markdown, JsonNode url, JsonNode pageSize, JsonNode includeImages,
+    JsonNode markdown, JsonNode url, JsonNode pageSize, JsonNode pageOrientation, JsonNode includeImages,
     JsonNode linkStrategy, JsonNode remoteImageTimeout, JsonNode generateToc, JsonNode numberHeadings
 ) {
     public String markdownText() {
@@ -28,14 +28,14 @@ public record ConversionRequest(
     }
 
     public ConvertOptions options() {
-        return options(string(pageSize, "pageSize"), bool(includeImages, "includeImages"),
+        return options(string(pageSize, "pageSize"), string(pageOrientation, "pageOrientation"), bool(includeImages, "includeImages"),
             string(linkStrategy, "linkStrategy"), integer(remoteImageTimeout, "remoteImageTimeout"),
             bool(generateToc, "generateToc"), bool(numberHeadings, "numberHeadings"));
     }
 
-    public static ConvertOptions formOptions(String pageSize, String includeImages, String linkStrategy,
+    public static ConvertOptions formOptions(String pageSize, String pageOrientation, String includeImages, String linkStrategy,
                                             String timeout, String toc, String numbering) {
-        return options(pageSize, formBoolean(includeImages, "includeImages"), linkStrategy,
+        return options(pageSize, pageOrientation, formBoolean(includeImages, "includeImages"), linkStrategy,
             formInteger(timeout), formBoolean(toc, "generateToc"), formBoolean(numbering, "numberHeadings"));
     }
 
@@ -55,13 +55,20 @@ public record ConversionRequest(
         throw invalid(field, "true 또는 false");
     }
 
-    private static ConvertOptions options(String page, Boolean images, String links, Integer timeout,
+    private static ConvertOptions options(String page, String orientation, Boolean images, String links, Integer timeout,
                                           Boolean toc, Boolean numbering) {
         ConvertOptions options = new ConvertOptions();
         if (page != null) {
             String normalized = page.trim().toUpperCase(Locale.ROOT);
             if (!Set.of("A4", "LETTER").contains(normalized)) throw invalid("pageSize", "A4 또는 LETTER");
             options.setPageSize(normalized);
+        }
+        if (orientation != null) {
+            String normalized = orientation.trim().toLowerCase(Locale.ROOT);
+            if (!Set.of("portrait", "landscape").contains(normalized)) {
+                throw invalid("pageOrientation", "portrait 또는 landscape");
+            }
+            options.setPageOrientation(normalized);
         }
         if (links != null) {
             String normalized = links.trim().toLowerCase(Locale.ROOT);

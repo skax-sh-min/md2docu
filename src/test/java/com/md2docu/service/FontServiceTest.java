@@ -28,11 +28,47 @@ class FontServiceTest {
     }
 
     @Test
-    void noConfigurationMeansNoVerifiedFontsNotAnOsGuess() {
-        FontService service = detect("");
+    void unknownOsDoesNotSelectDefaultCandidates() {
+        FontService service = new FontService();
+        service.detectFonts("FreeBSD", directory.toString(), directory.toString());
         assertThat(service.getAvailableFamilies()).isEmpty();
         assertThat(service.getStatus().issues()).isEmpty();
         assertThat(service.getStatus().koreanSampleSupported()).isFalse();
+    }
+
+    @Test
+    void detectsWindowsCandidatesFromSystemRootOnlyWhenConfigurationIsAbsent() throws IOException {
+        Path fonts = Files.createDirectories(directory.resolve("custom, windows").resolve("Fonts"));
+        Files.copy(latin, fonts.resolve("malgun.ttf"));
+        FontService service = new FontService();
+        String root = fonts.getParent().toString();
+
+        service.detectFonts("Windows 11", root, directory.toString());
+        assertThat(service.getAvailableFamilies()).containsExactly("Malgun Gothic");
+        assertThat(service.getStatus().koreanSampleSupported()).isFalse();
+
+        ReflectionTestUtils.setField(service, "fontPathsRaw", latin + "|Explicit");
+        service.detectFonts("Windows 11", root, directory.toString());
+        assertThat(service.getAvailableFamilies()).containsExactly("Explicit");
+        assertThat(service.getStatus().issues()).isEmpty();
+
+        ReflectionTestUtils.setField(service, "fontPathsRaw", "");
+        service.detectFonts("Windows 11", root, directory.toString());
+        assertThat(service.getAvailableFamilies()).isEmpty();
+        assertThat(service.getStatus().issues()).isEmpty();
+    }
+
+    @Test
+    void selectsOnlyCandidatesForTheDetectedOs() {
+        assertThat(FontService.defaultFontCandidates("Linux", "ignored", "ignored"))
+            .extracting(FontService.FontCandidate::path)
+            .contains("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/truetype/nanum/NanumGothic.ttf")
+            .allMatch(path -> path.startsWith("/usr/share/fonts/"));
+        assertThat(FontService.defaultFontCandidates("Mac OS X", "ignored", "/custom/home"))
+            .extracting(FontService.FontCandidate::path)
+            .containsExactly("/custom/home/Library/Fonts/MALGUN.TTF",
+                "/custom/home/Library/Fonts/MALGUNBD.TTF", "/System/Library/Fonts/AppleSDGothicNeo.ttc");
     }
 
     @Test

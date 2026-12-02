@@ -27,6 +27,59 @@ import static org.mockito.Mockito.*;
 
 class OutputSettingsTest {
     @ParameterizedTest
+    @CsvSource({"docx,A4,297,210", "docx,LETTER,279.4,215.9", "pdf,A4,297,210", "pdf,LETTER,279.4,215.9"})
+    void landscapeRotatesPaperAndAsymmetricMargins(String format, String pageSize, double width, double height) throws Exception {
+        var settings = new UserSettings();
+        settings.setMarginLeftMm(10);
+        settings.setMarginRightMm(20);
+        settings.setMarginTopMm(10);
+        settings.setMarginBottomMm(15);
+        var service = mock(UserSettingsService.class);
+        when(service.get()).thenReturn(settings);
+        var options = new ConvertOptions();
+        options.setPageSize(pageSize);
+        options.setPageOrientation("landscape");
+        var warnings = new ArrayList<ConvertWarning>();
+        if ("docx".equals(format)) {
+            byte[] output = new DocxConverter(new ImageResolver(), service).convert("<p>Landscape</p>", options, null, warnings);
+            try (var doc = new XWPFDocument(new ByteArrayInputStream(output))) {
+                var section = doc.getDocument().getBody().getSectPr();
+                assertThat(Integer.parseInt(section.getPgSz().getW().toString())).isEqualTo((int) Math.round(width * 1440 / 25.4));
+                assertThat(Integer.parseInt(section.getPgSz().getH().toString())).isEqualTo((int) Math.round(height * 1440 / 25.4));
+                assertThat(section.getPgSz().getOrient().toString()).isEqualTo("landscape");
+                var margins = section.getPgMar();
+                assertThat(margins.getTop().toString()).isEqualTo("567");
+                assertThat(margins.getRight().toString()).isEqualTo("567");
+                assertThat(margins.getBottom().toString()).isEqualTo("1134");
+                assertThat(margins.getLeft().toString()).isEqualTo("850");
+            }
+        } else {
+            byte[] output = new PdfConverter(new ImageResolver(), service, new FontService())
+                .convert("<p>Landscape</p>", options, null, warnings);
+            try (var doc = Loader.loadPDF(output)) {
+                var page = doc.getPage(0).getMediaBox();
+                assertThat(page.getWidth()).isCloseTo((float) (width * 72 / 25.4), within(1f));
+                assertThat(page.getHeight()).isCloseTo((float) (height * 72 / 25.4), within(1f));
+                TextCapture text = new TextCapture();
+                text.getText(doc);
+                assertThat(text.line("Landscape").positions().get(0).getXDirAdj())
+                    .isCloseTo((float) (15 * 72 / 25.4), within(0.2f));
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"A4", "LETTER"})
+    void landscapeUsesTheRotatedPortraitLayoutBoundary(String paper) {
+        var settings = new UserSettings();
+        PageLayout.validate(paper, "landscape", settings);
+        settings.setMarginLeftMm(25);
+        settings.setMarginRightMm(25);
+        assertThatThrownBy(() -> PageLayout.validate(paper, "landscape", settings))
+            .isInstanceOf(PageLayout.InvalidLayoutException.class).hasMessageContaining("250×180");
+    }
+
+    @ParameterizedTest
     @CsvSource({"docx,A4", "docx,LETTER", "pdf,A4", "pdf,LETTER"})
     void preservesOneDetachedSnapshotIncludingTypographyAndMarginsDuringConversion(String format, String pageSize) throws Exception {
         UserSettings shared = new UserSettings();

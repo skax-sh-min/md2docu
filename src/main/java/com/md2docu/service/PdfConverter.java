@@ -3,10 +3,13 @@ package com.md2docu.service;
 import com.md2docu.model.ConvertOptions;
 import com.md2docu.model.ConvertWarning;
 import com.md2docu.model.UserSettings;
+import com.md2docu.util.FontFamilies;
 import com.md2docu.util.ImageResolver;
 import com.md2docu.util.ImageResolver.LocalImagePaths;
 import com.md2docu.util.PageLayout;
 import com.md2docu.util.ResourceUri;
+import com.openhtmltopdf.outputdevice.helper.ExternalResourceControlPriority;
+import com.openhtmltopdf.outputdevice.helper.ExternalResourceType;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import org.jsoup.Jsoup;
 import org.jsoup.helper.W3CDom;
@@ -24,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 @Service
 public class PdfConverter {
@@ -57,13 +61,15 @@ public class PdfConverter {
 
     public byte[] convert(String html, ConvertOptions options, LocalImagePaths imagePaths, List<ConvertWarning> warnings) throws IOException {
         UserSettings snapshot = new UserSettings(settingsService.get());
-        PageLayout.validate(options.getPageSize(), snapshot);
+        PageLayout.Layout layout = PageLayout.validate(options.getPageSize(), options.getPageOrientation(), snapshot);
+        var fontFamilies = FontFamilies.parse(snapshot.getBodyFontFamily());
         Document sanitized = sanitizeForPdf(html);
-        boolean needsKoreanFont = sanitized.text().codePoints()
-            .anyMatch(codePoint -> Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HANGUL);
+        var koreanCharacters = sanitized.text().codePoints()
+            .filter(codePoint -> Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HANGUL)
+            .boxed().collect(Collectors.toSet());
         processImages(sanitized, options, imagePaths, warnings);
         processLinks(sanitized, options, warnings);
-        String fullHtml = wrapHtml(sanitized.body().html(), options, snapshot);
+        String fullHtml = wrapHtml(sanitized.body().html(), buildCss(options, snapshot, layout, FontFamilies.toCss(fontFamilies)));
 
         Document jsoupDoc = Jsoup.parse(fullHtml);
         jsoupDoc.outputSettings().syntax(Document.OutputSettings.Syntax.xml);
@@ -72,18 +78,14 @@ public class PdfConverter {
         PdfRendererBuilder builder = new PdfRendererBuilder();
         builder.useFastMode();
 
-        builder.useUriResolver((baseUri, uri) -> {
-            if (uri == null) return null;
-            String lower = uri.toLowerCase(Locale.ROOT);
-            if (lower.startsWith("file:") || lower.startsWith("jar:")) return null;
-            return uri;
-        });
+        builder.useExternalResourceAccessControl(
+            (uri, type) -> type == ExternalResourceType.IMAGE_RASTER && uri != null && uri.startsWith("data:image/"),
+            ExternalResourceControlPriority.RUN_AFTER_RESOLVING_URI);
 
         builder.withW3cDocument(new W3CDom().fromJsoup(jsoupDoc), "/");
         builder.toStream(out);
         try (var renderer = builder.buildPdfRenderer(); var fonts = fontService.registration()) {
-            fonts.register(renderer, warnings);
-            if (!fonts.koreanSampleSupported() && needsKoreanFont) {
+            if (!fonts.register(renderer, warnings, fontFamilies, koreanCharacters)) {
                 warnings.add(ConvertWarning.pdfKoreanFontUnavailable());
             }
             renderer.layout();
@@ -184,21 +186,19 @@ public class PdfConverter {
         return false;
     }
 
-    private String wrapHtml(String body, ConvertOptions options, UserSettings s) {
-        String css = buildCss(options, s);
+    private String wrapHtml(String body, String css) {
         return "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\"/>\n"
             + "<style>\n" + css + "</style>\n"
             + "</head>\n<body>\n" + body + "\n</body>\n</html>";
     }
 
-    private String buildCss(ConvertOptions options, UserSettings s) {
-        String margin = s.getMarginTopMm() + "mm " + s.getMarginRightMm() + "mm "
-                      + s.getMarginBottomMm() + "mm " + s.getMarginLeftMm() + "mm";
-        double pageHeight = "LETTER".equalsIgnoreCase(options.getPageSize()) ? 792 : 841.9;
-        double imageHeight = Math.max(1, pageHeight
-            - (s.getMarginTopMm() + s.getMarginBottomMm()) * 72.0 / 25.4 - 16);
-        return "@page { size: " + options.getPageSize().toUpperCase() + "; margin: " + margin + "; }\n"
-            + "body { margin: 0; font-family: " + s.getBodyFontFamily() + "; font-size: " + s.getBodyFontSizePt() + "pt; line-height: " + s.getLineHeight() + "; color: #333; }\n"
+    private String buildCss(ConvertOptions options, UserSettings s, PageLayout.Layout layout, String fontFamilyCss) {
+        String margin = layout.topMm() + "mm " + layout.rightMm() + "mm "
+                      + layout.bottomMm() + "mm " + layout.leftMm() + "mm";
+        double imageHeight = Math.max(1, (layout.heightMm() - layout.topMm() - layout.bottomMm()) * 72.0 / 25.4 - 16);
+        String orientation = "landscape".equalsIgnoreCase(options.getPageOrientation()) ? " landscape" : "";
+        return "@page { size: " + options.getPageSize().toUpperCase(Locale.ROOT) + orientation + "; margin: " + margin + "; }\n"
+            + "body { margin: 0; font-family: " + fontFamilyCss + "; font-size: " + s.getBodyFontSizePt() + "pt; line-height: " + s.getLineHeight() + "; color: #333; }\n"
             + "h1 { font-size: " + s.getH1FontSizePt() + "pt; }\n"
             + "h2 { font-size: " + s.getH2FontSizePt() + "pt; }\n"
             + "h3 { font-size: " + s.getH3FontSizePt() + "pt; }\n"
@@ -207,7 +207,7 @@ public class PdfConverter {
             + "h6 { font-size: " + s.getH6FontSizePt() + "pt; }\n"
             + "pre, code { font-size: " + s.getCodeFontSizePt() + "pt; }\n"
             + PDF_STATIC_CSS
-            + "\npre, code { font-family: 'Courier New', " + s.getBodyFontFamily() + ", monospace; }\n"
+            + "\npre, code { font-family: 'Courier New', " + fontFamilyCss + ", monospace; }\n"
             + "\n.image-table { table-layout: fixed; }\n"
             + "\nimg { max-height: " + imageHeight + "pt; }\n";
     }

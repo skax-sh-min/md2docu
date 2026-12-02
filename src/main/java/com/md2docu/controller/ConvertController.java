@@ -41,6 +41,7 @@ public class ConvertController {
             @PathVariable String format,
             @RequestParam("file") MultipartFile file,
             @RequestParam(required = false) String pageSize,
+            @RequestParam(required = false) String pageOrientation,
             @RequestParam(required = false) String includeImages,
             @RequestParam(required = false) String linkStrategy,
             @RequestParam(required = false) String remoteImageTimeout,
@@ -49,7 +50,7 @@ public class ConvertController {
 
         String normalizedFormat = ConversionRequest.format(format);
         var options = ConversionRequest.formOptions(
-            pageSize, includeImages, linkStrategy, remoteImageTimeout, generateToc, numberHeadings);
+            pageSize, pageOrientation, includeImages, linkStrategy, remoteImageTimeout, generateToc, numberHeadings);
         ConvertResult result = convertService.convertFile(file, normalizedFormat, options);
 
         return ResponseEntity.ok(toResponseMap(result));

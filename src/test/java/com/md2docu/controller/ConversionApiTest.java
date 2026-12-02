@@ -54,10 +54,11 @@ class ConversionApiTest {
     @ValueSource(strings = {"text", "file", "url"})
     void normalizesOptionsForEveryInputMode(String mode) throws Exception {
         perform(mode, "DoCx", Map.of(
-            "pageSize", "letter", "linkStrategy", "IGNORE", "remoteImageTimeout", 17000,
+            "pageSize", "letter", "pageOrientation", " LANDSCAPE ", "linkStrategy", "IGNORE", "remoteImageTimeout", 17000,
             "includeImages", false, "generateToc", true, "numberHeadings", true));
         ConvertOptions options = capturedOptions(mode, "docx");
         assertThat(options.getPageSize()).isEqualTo("LETTER");
+        assertThat(options.getPageOrientation()).isEqualTo("landscape");
         assertThat(options.getLinkStrategy()).isEqualTo("ignore");
         assertThat(options.getRemoteImageTimeout()).isEqualTo(17000);
         assertThat(options.isIncludeImages()).isFalse();
@@ -80,13 +81,16 @@ class ConversionApiTest {
     @ValueSource(strings = {"text", "file", "url"})
     void retainsModelDefaultsForOmittedOptions(String mode) throws Exception {
         perform(mode, "docx", Map.of());
-        assertThat(capturedOptions(mode, "docx")).isEqualTo(new ConvertOptions());
+        var options = capturedOptions(mode, "docx");
+        assertThat(options).isEqualTo(new ConvertOptions());
+        assertThat(options.getPageOrientation()).isEqualTo("portrait");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {
         "{\"includeImages\":\"true\"}", "{\"includeImages\":null}", "{\"numberHeadings\":1}",
         "{\"generateToc\":[]}", "{\"pageSize\":true}", "{\"pageSize\":null}",
+        "{\"pageOrientation\":null}", "{\"pageOrientation\":true}",
         "{\"linkStrategy\":{}}", "{\"remoteImageTimeout\":\"5000\"}",
         "{\"remoteImageTimeout\":1.5}", "{\"remoteImageTimeout\":2147483648}",
         "{\"remoteImageTimeout\":null}"
@@ -148,6 +152,7 @@ class ConversionApiTest {
 
     @ParameterizedTest
     @CsvSource({"text,pageSize,Legal", "file,pageSize,Legal", "url,pageSize,Legal",
+        "text,pageOrientation,sideways", "file,pageOrientation,sideways", "url,pageOrientation,sideways",
         "text,linkStrategy,unknown", "file,linkStrategy,unknown", "url,linkStrategy,unknown"})
     void rejectsUnknownOptionsBeforeCallingTheService(String mode, String field, String value) throws Exception {
         if ("file".equals(mode)) {

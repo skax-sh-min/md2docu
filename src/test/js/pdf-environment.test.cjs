@@ -53,6 +53,43 @@ function harness(initialFormat = 'docx') {
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test('font suggestions render aliases as text on native buttons and clear stale options', () => {
+  const ids = ['font-suggestions', 'detected-fonts-badges', 'detected-fonts-wrap', 'cfg-fontFamily'];
+  const nodes = Object.fromEntries(ids.map(id => [id, {
+    children: [],
+    replaceChildren() { this.children = []; },
+    appendChild(child) { this.children.push(child); },
+    classList: { toggle(name, force) { assert.equal(name, 'd-none'); this.hidden = force; } }
+  }]));
+  const context = {
+    document: {
+      getElementById: id => nodes[id],
+      createElement: tag => ({
+        tag,
+        addEventListener(event, handler) { assert.equal(event, 'click'); this.click = handler; }
+      })
+    }
+  };
+  const render = vm.runInNewContext(section('  function renderFontSuggestions(families) {',
+    "  document.getElementById('settingsModal').addEventListener('show.bs.modal'") + '\nrenderFontSuggestions;', context);
+  const alias = `A < B & "C" 'D'`;
+  render([alias]);
+  const [button] = nodes['detected-fonts-badges'].children;
+  assert.equal(button.tag, 'button');
+  assert.equal(button.type, 'button');
+  assert.equal(button.textContent, alias);
+  assert.equal(nodes['font-suggestions'].children[0].value, alias);
+  assert.equal(nodes['detected-fonts-wrap'].classList.hidden, false);
+  button.click();
+  assert.equal(nodes['cfg-fontFamily'].value, alias);
+
+  render([]);
+  assert.equal(nodes['detected-fonts-badges'].children.length, 0);
+  assert.equal(nodes['font-suggestions'].children.length, 0);
+  assert.equal(nodes['detected-fonts-wrap'].classList.hidden, true);
+});
+
 function report(state, os) {
   const fonts = state === 'none' ? []
     : [{ family: 'Test', name: 'Test', weight: 400, style: 'normal', koreanSampleSupported: state === 'korean' }];

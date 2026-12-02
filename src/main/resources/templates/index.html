@@ -4,11 +4,45 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>md2docu — Markdown 변환기</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"/>
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js"></script>
   <style>
     body { background: #f8f9fa; }
+    .app-container { max-width: none; padding-top: .75rem; --bs-gutter-x: .75rem; }
+    @media (max-width: 575.98px) { .conversion-checks { font-size: .875rem; } }
+    .conversion-break { display: none; }
+    @media (min-width: 576px) { .app-container { max-width: calc((100% + 540px) / 2); } }
+    @media (min-width: 768px) {
+      .app-container { max-width: calc((100% + 720px) / 2); }
+      .row > .conversion-break { display: block; flex-basis: 100%; height: 0; margin: 0; padding: 0; }
+      .row > .conversion-checks { width: auto; }
+      .row > #orientation-help { flex: 1 1 0; width: auto; min-width: 0; align-self: center; }
+    }
+    @media (min-width: 992px) { .app-container { max-width: calc((100% + 960px) / 2); } }
+    @media (min-width: 1200px) { .app-container { max-width: calc((100% + 1140px) / 2); } }
+    @media (min-width: 1400px) {
+      .app-container { max-width: calc((100% + 1320px) / 2); }
+      .row > .conversion-break { display: none; }
+      .row > .conversion-checks { width: 33.333333%; }
+      .row > #orientation-help { flex: 0 0 auto; width: 100%; align-self: auto; }
+    }
     .editor-wrap { position: relative; }
+    .preview-label { position: relative; cursor: help; }
+    .preview-help {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      z-index: 10;
+      width: min(340px, calc(100vw - 2rem));
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: #212529;
+      color: #fff;
+      font-size: .875rem;
+      font-weight: normal;
+      visibility: hidden;
+    }
+    .preview-label:hover .preview-help, .preview-label:focus .preview-help { visibility: visible; }
     #editor {
       width: 100%;
       height: 420px;
@@ -63,11 +97,11 @@
   </style>
 </head>
 <body>
-<div class="container py-4">
-  <div class="d-flex justify-content-between align-items-start mb-1">
-    <div>
+<div class="container app-container pb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1">
+    <div class="d-flex flex-wrap align-items-baseline column-gap-3">
       <h1 class="mb-0">md2docu</h1>
-      <p class="text-muted mt-1 mb-0">Markdown → PDF / DOCX 변환 &nbsp;·&nbsp; DOCX → Markdown 역변환</p>
+      <p class="text-muted mb-0">Markdown → PDF / DOCX 변환 &nbsp;·&nbsp; DOCX → Markdown 역변환</p>
     </div>
     <button class="btn btn-outline-secondary btn-sm mt-1" data-bs-toggle="modal" data-bs-target="#settingsModal">
       &#9881; 출력 설정
@@ -127,12 +161,11 @@ System.out.println("Hello, md2docu!");
       </div>
       <div class="col-md-6">
         <div class="d-flex justify-content-between align-items-center mb-1">
-          <label class="form-label fw-semibold mb-0">미리보기</label>
+          <span class="form-label fw-semibold mb-0 preview-label" tabindex="0" aria-describedby="preview-help">미리보기<span id="preview-help" class="preview-help" role="tooltip">입력 텍스트와 소제목 번호 옵션만 반영하는 HTML 미리보기입니다. 목차·이미지 포함·링크 처리·페이지 크기와 방향·출력 설정은 최종 PDF/DOCX에만 적용됩니다. 로컬 이미지는 이 화면에서 표시되지 않을 수 있습니다.</span></span>
           <button class="btn btn-sm btn-outline-secondary" id="btn-preview">미리보기 갱신</button>
         </div>
         <div id="preview-pane" aria-busy="false" aria-describedby="preview-status preview-help"></div>
         <div id="preview-status" class="small mt-1 text-muted" role="status" aria-live="polite" aria-atomic="true"></div>
-        <p id="preview-help" class="small text-muted mt-2 mb-0">입력 텍스트와 소제목 번호 옵션만 반영하는 HTML 미리보기입니다. 목차·이미지 포함·링크 처리·페이지 크기·출력 설정은 최종 PDF/DOCX에만 적용됩니다. 로컬 이미지는 이 화면에서 표시되지 않을 수 있습니다.</p>
       </div>
     </div>
   </div>
@@ -191,21 +224,28 @@ System.out.println("Hello, md2docu!");
     <div class="card-body py-3">
       <div id="pdf-warning" class="alert alert-warning py-2 mb-3 d-none" role="status" aria-live="polite"></div>
       <div class="row g-3 align-items-end">
-        <div class="col-sm-2">
+        <div class="col-sm-4 col-lg-2 col-xxl-1">
           <label class="form-label small">출력 형식</label>
           <select class="form-select form-select-sm" id="opt-format">
             <option value="pdf">PDF</option>
             <option value="docx" selected>DOCX</option>
           </select>
         </div>
-        <div class="col-sm-2">
-          <label class="form-label small">페이지 크기</label>
+        <div class="col-sm-8 col-lg-3">
+          <label class="form-label small" for="opt-pagesize">페이지 크기</label>
           <select class="form-select form-select-sm" id="opt-pagesize">
-            <option value="A4">A4</option>
-            <option value="LETTER">Letter</option>
+            <option value="A4">A4 (210 x 297 mm)</option>
+            <option value="LETTER">Letter (215.9 x 279.4 mm)</option>
           </select>
         </div>
-        <div class="col-sm-2">
+        <div class="col-sm-6 col-lg-2">
+          <label class="form-label small" for="opt-orientation">용지 방향</label>
+          <select class="form-select form-select-sm" id="opt-orientation" aria-describedby="orientation-help">
+            <option value="portrait" selected>세로 방향</option>
+            <option value="landscape">가로 방향</option>
+          </select>
+        </div>
+        <div class="col-sm-6 col-lg-2">
           <label class="form-label small">링크 처리 방식</label>
           <select class="form-select form-select-sm" id="opt-link">
             <option value="keep">링크 유지</option>
@@ -213,24 +253,22 @@ System.out.println("Hello, md2docu!");
             <option value="ignore">링크 제거 (내용 유지)</option>
           </select>
         </div>
-        <div class="col-sm-2">
-          <div class="form-check">
+        <div class="conversion-break" aria-hidden="true"></div>
+        <div class="col-12 d-flex flex-nowrap gap-2 overflow-auto conversion-checks">
+          <div class="form-check flex-shrink-0 text-nowrap">
             <input class="form-check-input" type="checkbox" id="opt-images" checked/>
             <label class="form-check-label small" for="opt-images">이미지 포함</label>
           </div>
-        </div>
-        <div class="col-sm-2">
-          <div class="form-check">
+          <div class="form-check flex-shrink-0 text-nowrap">
             <input class="form-check-input" type="checkbox" id="opt-numbering" checked/>
             <label class="form-check-label small" for="opt-numbering">소제목 번호 생성</label>
           </div>
-        </div>
-        <div class="col-sm-2">
-          <div class="form-check">
+          <div class="form-check flex-shrink-0 text-nowrap">
             <input class="form-check-input" type="checkbox" id="opt-toc" checked/>
             <label class="form-check-label small" for="opt-toc">목차 생성</label>
           </div>
         </div>
+        <p class="form-text mb-0" id="orientation-help">가로 방향에서는 출력 설정의 여백도 시계 방향으로 회전합니다.</p>
       </div>
     </div>
   </div>
@@ -254,6 +292,11 @@ System.out.println("Hello, md2docu!");
   </div>
 
   <div id="error-box" class="alert alert-danger mt-3" style="display:none"></div>
+  <footer class="border-top mt-4 pt-3 small text-muted">
+    버전: <span th:text="${buildVersion}">확인할 수 없음</span>
+    <span aria-hidden="true"> · </span>
+    빌드 일시 (UTC): <span th:text="${buildTime}">확인할 수 없음</span>
+  </footer>
 </div>
 
 <!-- 출력 설정 모달 -->
@@ -267,14 +310,16 @@ System.out.println("Hello, md2docu!");
       <div class="modal-body">
         <div class="row g-3">
           <div class="col-12">
-            <label class="form-label fw-semibold">폰트 패밀리</label>
-            <input type="text" class="form-control form-control-sm" id="cfg-fontFamily" list="font-suggestions"/>
+            <label class="form-label fw-semibold" for="cfg-fontFamily">폰트 패밀리</label>
+            <input type="text" class="form-control form-control-sm" id="cfg-fontFamily" list="font-suggestions"
+                   aria-describedby="font-family-help"/>
             <datalist id="font-suggestions"></datalist>
-            <div class="mt-1">
-              <small class="text-muted">CSS font-family 형식. 예: <code>Malgun Gothic, Arial, sans-serif</code></small>
+            <div class="mt-1" id="font-family-help">
+              <small class="text-muted">글꼴 이름을 쉼표로 구분하세요. 예: <code>Malgun Gothic, Arial, sans-serif</code>.
+                PDF는 서버에서 로드한 글꼴을 사용합니다. DOCX는 첫 번째 글꼴 이름만 기록하며, 미리보기는 브라우저 글꼴을 사용합니다.</small>
             </div>
             <div id="detected-fonts-wrap" class="mt-1 d-none">
-              <small class="text-muted">서버에서 감지된 폰트: </small>
+              <small class="text-muted">서버에서 감지된 PDF 글꼴 (선택하면 목록을 대체): </small>
               <span id="detected-fonts-badges"></span>
             </div>
           </div>
@@ -559,6 +604,7 @@ System.out.println("Hello, md2docu!");
   document.getElementById('btn-convert').addEventListener('click', async () => {
     const format    = document.getElementById('opt-format').value;
     const pageSize  = document.getElementById('opt-pagesize').value;
+    const pageOrientation = document.getElementById('opt-orientation').value;
     const link      = document.getElementById('opt-link').value;
     const images    = document.getElementById('opt-images').checked;
     const numbering = document.getElementById('opt-numbering').checked;
@@ -577,7 +623,7 @@ System.out.println("Hello, md2docu!");
         data = await conversionJson(`/api/convert/${format}/url`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url, pageSize, linkStrategy: link, includeImages: images, numberHeadings: numbering, generateToc: toc })
+          body: JSON.stringify({ url, pageSize, pageOrientation, linkStrategy: link, includeImages: images, numberHeadings: numbering, generateToc: toc })
         });
       } else if (activeTab === 'docx2md') {
         if (!selectedDocxFile) { alert('.docx 파일을 선택해 주세요.'); setLoading(false); return; }
@@ -591,13 +637,14 @@ System.out.println("Hello, md2docu!");
         data = await conversionJson(`/api/convert/${format}/text`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ markdown, pageSize, linkStrategy: link, includeImages: images, numberHeadings: numbering, generateToc: toc })
+          body: JSON.stringify({ markdown, pageSize, pageOrientation, linkStrategy: link, includeImages: images, numberHeadings: numbering, generateToc: toc })
         });
       } else {
         if (!selectedFile) { alert('파일을 선택해 주세요.'); setLoading(false); return; }
         const form = new FormData();
         form.append('file', selectedFile);
         form.append('pageSize', pageSize);
+        form.append('pageOrientation', pageOrientation);
         form.append('linkStrategy', link);
         form.append('includeImages', images);
         form.append('numberHeadings', numbering);
@@ -612,6 +659,15 @@ System.out.println("Hello, md2docu!");
       setLoading(false);
     }
   });
+
+  function updatePageSizeLabels() {
+    const landscape = document.getElementById('opt-orientation').value === 'landscape';
+    const sizes = document.getElementById('opt-pagesize').options;
+    sizes[0].textContent = landscape ? 'A4 (297 x 210 mm)' : 'A4 (210 x 297 mm)';
+    sizes[1].textContent = landscape ? 'Letter (279.4 x 215.9 mm)' : 'Letter (215.9 x 279.4 mm)';
+  }
+  document.getElementById('opt-orientation').addEventListener('change', updatePageSizeLabels);
+  updatePageSizeLabels();
 
   async function conversionJson(url, options) {
     const response = await fetch(url, options);
@@ -701,6 +757,28 @@ System.out.println("Hello, md2docu!");
     box.classList.remove('d-none');
   }
 
+  function renderFontSuggestions(families) {
+    const datalist = document.getElementById('font-suggestions');
+    const badges = document.getElementById('detected-fonts-badges');
+    const wrap = document.getElementById('detected-fonts-wrap');
+    const fontInput = document.getElementById('cfg-fontFamily');
+    datalist.replaceChildren();
+    badges.replaceChildren();
+    for (const family of families) {
+      const option = document.createElement('option');
+      option.value = family;
+      datalist.appendChild(option);
+
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-sm btn-outline-secondary me-1 mb-1';
+      button.textContent = family;
+      button.addEventListener('click', () => { fontInput.value = family; });
+      badges.appendChild(button);
+    }
+    wrap.classList.toggle('d-none', families.length === 0);
+  }
+
   document.getElementById('settingsModal').addEventListener('show.bs.modal', async () => {
     const revision = ++settingsRevision;
     settingsLoaded = false;
@@ -720,28 +798,9 @@ System.out.println("Hello, md2docu!");
     }
 
     if (fontsRes.status === 'fulfilled') {
-      const families = fontsRes.value;
-      const datalist = document.getElementById('font-suggestions');
-      datalist.innerHTML = '';
-      families.forEach(f => {
-        const opt = document.createElement('option');
-        opt.value = f;
-        datalist.appendChild(opt);
-      });
-
-      const badgesEl = document.getElementById('detected-fonts-badges');
-      const wrapEl   = document.getElementById('detected-fonts-wrap');
-      if (families.length > 0) {
-        badgesEl.innerHTML = families.map(f =>
-          `<span class="badge text-bg-secondary me-1" style="cursor:pointer" onclick="document.getElementById('cfg-fontFamily').value='${f.replace(/'/g, "\\'")}'">` +
-          f + `</span>`
-        ).join('');
-        wrapEl.classList.remove('d-none');
-      } else {
-        wrapEl.classList.add('d-none');
-      }
+      renderFontSuggestions(fontsRes.value);
     } else {
-      document.getElementById('detected-fonts-wrap').classList.add('d-none');
+      renderFontSuggestions([]);
       const previous = settingsRes.status === 'rejected' ? '설정 불러오기 실패: ' + settingsRes.reason.message + ' / ' : '';
       settingsError(previous + '글꼴 목록 불러오기 실패: ' + fontsRes.reason.message + ' (글꼴 직접 입력 가능)');
     }

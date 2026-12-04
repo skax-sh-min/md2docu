@@ -177,10 +177,12 @@ java -jar "./target/md2docu-<version>.jar"
 java -jar ".\target\md2docu-<version>.jar"
 ```
 
-기본 접속 주소는 http://localhost:8080 입니다. Java 설치가 필요하며 브라우저에서 입력·변환·다운로드를 사용할 수 있습니다.
+기본 접속 주소는 http://localhost:8085 입니다. Java 설치가 필요하며 브라우저에서 입력·변환·다운로드를 사용할 수 있습니다.
 화면 하단에는 빌드된 프로젝트 버전과 Maven 빌드 시작 시각(UTC)이 표시됩니다. Maven 빌드 메타데이터 없이 실행하면 확인할 수 없다고 표시합니다. 빌드 시각이 JAR에 포함되므로 같은 소스를 다시 빌드해도 체크섬이 달라질 수 있습니다.
 
 ### 실행 설정 개요
+
+포트는 실행 인자 `--server.port=9090` 또는 환경 변수 `SERVER_PORT=9090`으로 변경할 수 있습니다. 둘 다 지정하면 실행 인자가 우선합니다. 스크립트에서는 실행 인자 앞에 `--`를 넣습니다. Windows cmd에서는 실행 전에 `set SERVER_PORT=9090`을 사용합니다.
 
 아래 `<version>`을 빌드된 JAR의 버전으로 바꾸세요.
 
@@ -189,6 +191,9 @@ java -jar ".\target\md2docu-<version>.jar"
 ```bash
 # 포트 변경 예제
 java -jar "./target/md2docu-<version>.jar" --server.port=9090
+
+# 환경 변수로 스크립트 포트 변경 (해당 명령에만 적용)
+SERVER_PORT=9090 sh scripts/run_by_jar.sh
 
 # 기본값을 유지하며 운영 외부 설정 추가
 java -jar "./target/md2docu-<version>.jar" \
@@ -200,6 +205,12 @@ java -jar "./target/md2docu-<version>.jar" \
 ```powershell
 # 포트 변경 예제
 java -jar ".\target\md2docu-<version>.jar" --server.port=9090
+
+# 환경 변수로 스크립트 포트 변경 (현재 PowerShell 세션에 적용)
+$env:SERVER_PORT = "9090"
+.\scripts\run_by_jar.cmd
+# 이후 기본 포트를 사용하려면 환경 변수 제거
+Remove-Item Env:SERVER_PORT
 
 # 기본값을 유지하며 운영 외부 설정 추가
 java -jar ".\target\md2docu-<version>.jar" `

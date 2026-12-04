@@ -62,7 +62,7 @@ java -Xms256m -Xmx1g -jar ".\target\md2docu-<version>.jar" `
     --server.port=9090
 ```
 
-`server.port` 기본값은 8080입니다. `server.address=127.0.0.1`은 로컬 접속만 허용하는 예제이며, 미지정 시 로컬 전용 바인딩을 보장하지 않습니다. JVM 옵션은 `-jar` 앞, Spring 설정 인자는 JAR 뒤에 지정합니다. 예제 힙 크기는 권장 보장값이 아니므로 문서·이미지 크기와 동시 요청 수에 맞춰 측정하세요. 결과 보관 용량만으로 전체 JVM 메모리를 제한할 수는 없습니다.
+`server.port` 기본값은 8085입니다. 환경 변수 `SERVER_PORT`로도 포트를 설정할 수 있으며, 명령행의 `--server.port`가 환경 변수보다 우선합니다. `server.address=127.0.0.1`은 로컬 접속만 허용하는 예제이며, 미지정 시 로컬 전용 바인딩을 보장하지 않습니다. JVM 옵션은 `-jar` 앞, Spring 설정 인자는 JAR 뒤에 지정합니다. 예제 힙 크기는 권장 보장값이 아니므로 문서·이미지 크기와 동시 요청 수에 맞춰 측정하세요. 결과 보관 용량만으로 전체 JVM 메모리를 제한할 수는 없습니다.
 
 ### 외부 설정 파일
 
@@ -113,15 +113,15 @@ java -jar ".\target\md2docu-<version>.jar" `
 **Bash**
 
 ```bash
-curl --fail-with-body --silent --show-error http://localhost:8080/
-curl --fail-with-body --silent --show-error http://localhost:8080/api/system/info
+curl --fail-with-body --silent --show-error http://localhost:8085/
+curl --fail-with-body --silent --show-error http://localhost:8085/api/system/info
 ```
 
 **PowerShell**
 
 ```powershell
-Invoke-WebRequest -Uri "http://localhost:8080/" -UseBasicParsing
-$info = Invoke-RestMethod -Uri "http://localhost:8080/api/system/info"
+Invoke-WebRequest -Uri "http://localhost:8085/" -UseBasicParsing
+$info = Invoke-RestMethod -Uri "http://localhost:8085/api/system/info"
 $info | ConvertTo-Json -Depth 6
 ```
 
@@ -307,7 +307,7 @@ MD 파일만 업로드하면 함께 저장된 로컬 PNG를 읽을 수 없습니
 
 ```bash
 result=$(curl --fail-with-body --silent --show-error \
-    http://localhost:8080/api/convert/pdf/text \
+    http://localhost:8085/api/convert/pdf/text \
     --header "Content-Type: application/json; charset=utf-8" \
     --data-binary @- <<'JSON'
 {
@@ -324,7 +324,7 @@ JSON
 download_url=$(printf '%s' "$result" | jq -er '.downloadUrl') &&
 file_name=$(printf '%s' "$result" | jq -er '.fileName') &&
 curl --fail-with-body --silent --show-error \
-    "http://localhost:8080$download_url" --output "./$file_name"
+    "http://localhost:8085$download_url" --output "./$file_name"
 ```
 
 **PowerShell**
@@ -342,12 +342,12 @@ $body = @{
 
 $result = Invoke-RestMethod `
     -Method Post `
-    -Uri "http://localhost:8080/api/convert/pdf/text" `
+    -Uri "http://localhost:8085/api/convert/pdf/text" `
     -ContentType "application/json; charset=utf-8" `
     -Body ([System.Text.Encoding]::UTF8.GetBytes($body))
 
 Invoke-WebRequest `
-    -Uri ("http://localhost:8080" + $result.downloadUrl) `
+    -Uri ("http://localhost:8085" + $result.downloadUrl) `
     -OutFile $result.fileName
 ```
 
@@ -369,18 +369,18 @@ Invoke-WebRequest `
 
 ```bash
 # MD → DOCX
-curl --fail-with-body --silent --show-error http://localhost:8080/api/convert/docx \
+curl --fail-with-body --silent --show-error http://localhost:8085/api/convert/docx \
     -F "file=@./document.md" \
     -F "pageSize=A4" \
     -F "pageOrientation=portrait" \
     -F "linkStrategy=warn"
 
 # ZIP → PDF
-curl --fail-with-body --silent --show-error http://localhost:8080/api/convert/pdf \
+curl --fail-with-body --silent --show-error http://localhost:8085/api/convert/pdf \
     -F "file=@./archive.zip"
 
 # DOCX → Markdown, 챕터 분리 ZIP
-curl --fail-with-body --silent --show-error http://localhost:8080/api/convert/md \
+curl --fail-with-body --silent --show-error http://localhost:8085/api/convert/md \
     -F "file=@./source.docx" \
     -F "splitByChapter=true"
 ```
@@ -389,18 +389,18 @@ curl --fail-with-body --silent --show-error http://localhost:8080/api/convert/md
 
 ```powershell
 # MD → DOCX
-curl.exe -X POST http://localhost:8080/api/convert/docx `
+curl.exe -X POST http://localhost:8085/api/convert/docx `
     -F "file=@.\document.md" `
     -F "pageSize=A4" `
     -F "pageOrientation=portrait" `
     -F "linkStrategy=warn"
 
 # ZIP → PDF
-curl.exe -X POST http://localhost:8080/api/convert/pdf `
+curl.exe -X POST http://localhost:8085/api/convert/pdf `
     -F "file=@.\archive.zip"
 
 # DOCX → Markdown, 챕터 분리 ZIP
-curl.exe -X POST http://localhost:8080/api/convert/md `
+curl.exe -X POST http://localhost:8085/api/convert/md `
     -F "file=@.\source.docx" `
     -F "splitByChapter=true"
 ```
@@ -411,7 +411,7 @@ curl.exe -X POST http://localhost:8080/api/convert/md `
 
 ```bash
 curl --fail-with-body --silent --show-error \
-    http://localhost:8080/api/convert/docx/url \
+    http://localhost:8085/api/convert/docx/url \
     --header "Content-Type: application/json; charset=utf-8" \
     --data-binary '{"url":"https://github.com/skax-sh-min/md2docu/blob/main/README.md"}'
 ```
@@ -425,7 +425,7 @@ $body = @{
 
 Invoke-RestMethod `
     -Method Post `
-    -Uri "http://localhost:8080/api/convert/docx/url" `
+    -Uri "http://localhost:8085/api/convert/docx/url" `
     -ContentType "application/json; charset=utf-8" `
     -Body ([System.Text.Encoding]::UTF8.GetBytes($body))
 ```

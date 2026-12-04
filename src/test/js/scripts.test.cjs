@@ -148,3 +148,12 @@ test('run script reports a missing build and rejects unknown options', t => {
   assert.match(f.run('run_by_jar.sh').stderr, /build metadata not found/);
   assert.notEqual(f.run('run_by_jar.sh', ['--unknown']).status, 0);
 });
+
+test('run script help explains port configuration and precedence', t => {
+  const f = fixture(t);
+  const result = f.run('run_by_jar.sh', ['--help']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /SERVER_PORT/);
+  assert.match(result.stdout, /-- --server\.port=9090/);
+  assert.match(result.stdout, /--server\.port argument takes precedence over SERVER_PORT/);
+});

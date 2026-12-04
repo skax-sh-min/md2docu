@@ -4,6 +4,8 @@ set -eu
 usage() {
   echo "Usage: sh scripts/run_by_jar.sh [-b|--build|-cb|--clean-build] [-- application-arguments...]"
   echo "Without a build option, run the JAR recorded in target/maven-archiver/pom.properties."
+  echo "Default port: 8085. Set SERVER_PORT or pass -- --server.port=9090."
+  echo "The --server.port argument takes precedence over SERVER_PORT."
 }
 
 BUILD=

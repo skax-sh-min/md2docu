@@ -49,9 +49,9 @@ done
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
-command -v mvn >/dev/null 2>&1 || die "mvn is required"
+[ -f ./mvnw ] || die "Maven Wrapper not found: ./mvnw"
 command -v unzip >/dev/null 2>&1 || die "unzip is required to verify the JAR"
-maven_info=$(mvn -version) || die "could not run mvn"
+maven_info=$(sh ./mvnw -version) || die "could not run Maven Wrapper"
 java_major=$(printf '%s\n' "$maven_info" | sed -n 's/^Java version: \([0-9][0-9]*\).*/\1/p')
 [ -n "$java_major" ] && [ "$java_major" -ge 21 ] || die "Maven must run with Java 21 or newer"
 if [ "$SKIP_TESTS" -eq 0 ]; then
@@ -130,10 +130,10 @@ trap 'exit 143' TERM
 set_pom_version "$VERSION"
 if [ "$SKIP_TESTS" -eq 1 ]; then
   info "building without tests"
-  mvn -B clean package -DskipTests || die "Maven build failed"
+  sh ./mvnw -B clean package -DskipTests || die "Maven build failed"
 else
   info "building and running Java and JavaScript tests"
-  mvn -B clean verify || die "Maven build or Java tests failed"
+  sh ./mvnw -B clean verify || die "Maven build or Java tests failed"
   node --test src/test/js/preview.test.cjs src/test/js/pdf-environment.test.cjs src/test/js/scripts.test.cjs || die "JavaScript tests failed"
 fi
 

@@ -22,8 +22,8 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 command -v java >/dev/null 2>&1 || { echo "run: ERROR: java is required" >&2; exit 1; }
 if [ -n "$BUILD" ]; then
-  command -v mvn >/dev/null 2>&1 || { echo "run: ERROR: mvn is required" >&2; exit 1; }
-  if [ "$BUILD" = clean ]; then mvn clean package; else mvn package; fi
+  [ -f ./mvnw ] || { echo "run: ERROR: Maven Wrapper not found: ./mvnw" >&2; exit 1; }
+  if [ "$BUILD" = clean ]; then sh ./mvnw clean package; else sh ./mvnw package; fi
 fi
 PROPERTIES=target/maven-archiver/pom.properties
 [ -f "$PROPERTIES" ] || { echo "run: ERROR: build metadata not found; run with --build" >&2; exit 1; }

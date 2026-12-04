@@ -20,7 +20,7 @@ Markdown을 **PDF / DOCX**로 변환하고 **DOCX를 Markdown으로 역변환**�
 | 항목 | 기준 |
 |------|------|
 | Java | 21 이상, Java 21로 빌드·테스트 |
-| Maven | Maven Wrapper가 지정한 Maven 3.10.2를 사용하며, Wrapper 캐시에 없으면 다운로드합니다. 빌드·릴리즈 스크립트는 별도로 설치된 `mvn`을 사용합니다. |
+| Maven | 빌드·릴리즈 스크립트도 Maven Wrapper가 지정한 Maven 3.10.2를 사용하며, Wrapper 캐시에 없으면 다운로드합니다. 별도 Maven 설치는 필요하지 않습니다. |
 | Node.js | JavaScript 테스트용, 22 이상 권장. 기본 테스트 러너 사용, npm 설치 불필요 |
 | GitHub CLI | CLI 릴리즈 절차를 사용할 때만 필요. 웹 UI로 대체 가능 |
 
@@ -242,9 +242,9 @@ sh scripts/release.sh --pr
 sh scripts/release.sh --help
 ```
 
-Windows에서는 각각 `.\scripts\release.cmd`로 실행합니다. 설치된 `mvn`, Java 21 이상, `unzip`과 SHA-256 도구(`sha256sum` 또는 `shasum`)가 필요합니다. 테스트를 실행할 때는 Node.js와 Git도 필요하며, Windows에서는 Git for Windows의 도구를 사용합니다. 기본 버전은 POM의 `-SNAPSHOT`을 제거한 값입니다. 첫 인자로 `1.2.3`처럼 지정하거나 `--next 1.2.4-SNAPSHOT`으로 다음 개발 버전을 지정할 수 있습니다.
+Windows에서는 각각 `.\scripts\release.cmd`로 실행합니다. 프로젝트의 Maven Wrapper(`mvnw`), Java 21 이상, `unzip`과 SHA-256 도구(`sha256sum` 또는 `shasum`)가 필요합니다. 별도 Maven 설치는 필요하지 않으며 Wrapper 캐시에 Maven이 없으면 다운로드합니다. 테스트를 실행할 때는 Node.js와 Git도 필요하며, Windows에서는 Git for Windows의 도구를 사용합니다. 기본 버전은 POM의 `-SNAPSHOT`을 제거한 값입니다. 첫 인자로 `1.2.3`처럼 지정하거나 `--next 1.2.4-SNAPSHOT`으로 다음 개발 버전을 지정할 수 있습니다.
 
-`--build-only` 외에는 깨끗한 작업 트리와 현재 브랜치가 `origin`의 같은 브랜치보다 뒤처지지 않았는지 확인하고 사용자 확인 후 릴리즈 커밋·태그와 다음 SNAPSHOT 커밋을 만듭니다. `main` 외의 브랜치는 `--any-branch`가 필요합니다. `--no-publish`는 로컬 커밋·태그까지만 수행합니다. 기본 모드는 GitHub CLI 인증이 필요하며 브랜치와 태그를 푸시하고 **초안** 릴리즈를 만듭니다. `--pr`은 릴리즈 브랜치에 커밋하며 게시 모드에서 PR도 생성합니다. 태그가 이력에 남도록 PR은 merge commit으로 병합하고, 초안은 병합 후 검토·게시하세요. `--notes-file`로 릴리즈 노트 파일을 지정할 수 있으며, `--skip-tests`는 Java와 JavaScript 테스트를 모두 생략합니다. 스크립트 실행 중 `mvn clean`이 기존 `target` 출력을 삭제합니다.
+`--build-only` 외에는 깨끗한 작업 트리와 현재 브랜치가 `origin`의 같은 브랜치보다 뒤처지지 않았는지 확인하고 사용자 확인 후 릴리즈 커밋·태그와 다음 SNAPSHOT 커밋을 만듭니다. `main` 외의 브랜치는 `--any-branch`가 필요합니다. `--no-publish`는 로컬 커밋·태그까지만 수행합니다. 기본 모드는 GitHub CLI 인증이 필요하며 브랜치와 태그를 푸시하고 **초안** 릴리즈를 만듭니다. `--pr`은 릴리즈 브랜치에 커밋하며 게시 모드에서 PR도 생성합니다. 태그가 이력에 남도록 PR은 merge commit으로 병합하고, 초안은 병합 후 검토·게시하세요. `--notes-file`로 릴리즈 노트 파일을 지정할 수 있으며, `--skip-tests`는 Java와 JavaScript 테스트를 모두 생략합니다. 스크립트 실행 중 `sh ./mvnw ... clean ...`이 기존 `target` 출력을 삭제합니다.
 
 배포 전 실제 뷰어·브라우저 확인과 한글 글꼴 테스트의 건너뜀 여부는 별도로 확인하고 릴리즈 노트에 기록하세요. 아래 수동 절차도 사용할 수 있습니다.
 

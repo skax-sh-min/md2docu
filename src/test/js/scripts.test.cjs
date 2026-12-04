@@ -25,7 +25,10 @@ function fixture(t) {
     fs.writeFileSync(file, `#!/bin/sh\nset -eu\n${body}\n`);
     fs.chmodSync(file, 0o755);
   };
-  mock('mvn', `
+  mock('mvn', 'echo "installed mvn must not be used" >&2; exit 9');
+  fs.writeFileSync(path.join(dir, 'mvnw'), `#!/bin/sh
+    set -eu
+    [ "\${FAIL_WRAPPER:-0}" != 1 ] || exit 8
     if [ "$1" = -version ]; then echo 'Java version: 21'; exit 0; fi
     echo "$*" >> calls
     [ "\${FAIL_BUILD:-0}" != 1 ] || exit 7
@@ -69,6 +72,28 @@ test('failed build restores the original POM and creates no release', t => {
   assert.notEqual(result.status, 0);
   assert.equal(fs.readFileSync(path.join(f.dir, 'pom.xml'), 'utf8'), f.pom);
   assert.equal(fs.existsSync(path.join(f.dir, 'target', 'release')), false);
+});
+
+test('scripts report a missing wrapper before building', t => {
+  const f = fixture(t);
+  fs.unlinkSync(path.join(f.dir, 'mvnw'));
+  for (const [script, args] of [
+    ['release.sh', ['--build-only']],
+    ['run_by_jar.sh', ['--build']]
+  ]) {
+    const result = f.run(script, args);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Maven Wrapper not found/);
+  }
+  assert.equal(fs.readFileSync(path.join(f.dir, 'pom.xml'), 'utf8'), f.pom);
+});
+
+test('release reports a wrapper startup failure without changing the POM', t => {
+  const f = fixture(t);
+  const result = f.run('release.sh', ['--build-only'], { FAIL_WRAPPER: '1' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /could not run Maven Wrapper/);
+  assert.equal(fs.readFileSync(path.join(f.dir, 'pom.xml'), 'utf8'), f.pom);
 });
 
 test('a JAR with mismatched metadata is rejected and the POM is restored', t => {
@@ -147,6 +172,16 @@ test('run script reports a missing build and rejects unknown options', t => {
   const f = fixture(t);
   assert.match(f.run('run_by_jar.sh').stderr, /build metadata not found/);
   assert.notEqual(f.run('run_by_jar.sh', ['--unknown']).status, 0);
+});
+
+test('run script uses the wrapper for a build and does not launch after a failed build', t => {
+  const f = fixture(t);
+  const failed = f.run('run_by_jar.sh', ['--build'], { FAIL_BUILD: '1' });
+  assert.notEqual(failed.status, 0);
+  assert.equal(fs.existsSync(path.join(f.dir, 'java-args')), false);
+  const result = f.run('run_by_jar.sh', ['--build']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(fs.readFileSync(path.join(f.dir, 'calls'), 'utf8'), 'package\npackage\n');
 });
 
 test('run script help explains port configuration and precedence', t => {

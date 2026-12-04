@@ -20,7 +20,7 @@ Markdown을 **PDF / DOCX**로 변환하고 **DOCX를 Markdown으로 역변환**�
 | 항목 | 기준 |
 |------|------|
 | Java | 21 이상, Java 21로 빌드·테스트 |
-| Maven | Maven Wrapper가 지정한 Maven 3.9.16을 사용하며, Wrapper 캐시에 없으면 다운로드합니다. 빌드·릴리즈 스크립트는 별도로 설치된 `mvn`을 사용합니다. |
+| Maven | Maven Wrapper가 지정한 Maven 3.10.2를 사용하며, Wrapper 캐시에 없으면 다운로드합니다. 빌드·릴리즈 스크립트는 별도로 설치된 `mvn`을 사용합니다. |
 | Node.js | JavaScript 테스트용, 22 이상 권장. 기본 테스트 러너 사용, npm 설치 불필요 |
 | GitHub CLI | CLI 릴리즈 절차를 사용할 때만 필요. 웹 UI로 대체 가능 |
 

@@ -95,6 +95,7 @@ node --test src/test/js/scripts.test.cjs
 ./mvnw "-Dtest=DependencyCompatibilityTest" test
 ```
 
+Java 테스트는 기본적으로 별도 JVM 두 개에서 클래스 단위로 병렬 실행합니다. 병렬 실행 수는 `-Dtest.forkCount=1`처럼 변경할 수 있습니다.
 PowerShell에서는 점이 포함된 Maven `-D` 인자를 따옴표로 감싸세요.
 
 ### 한글 글꼴 테스트

@@ -371,15 +371,15 @@ gh release create v1.2.3 `
 
 ## 기술 스택과 의존성 정책
 
-라이브러리 버전은 2026-11-30 확인 기준입니다. 자세한 의존성 버전 관리와 제외 규칙은 [pom.xml](pom.xml)을 기준으로 합니다.
+라이브러리 버전은 2026-12-22 확인 기준입니다. 자세한 의존성 버전 관리와 제외 규칙은 [pom.xml](pom.xml)을 기준으로 합니다.
 
 | 역할 | 버전 |
 |------|------|
-| Spring Boot / Framework | 4.2.0 / 7.1.0 |
-| Jackson core/databind | 3.3.0 |
+| Spring Boot / Framework | 4.2.1 / 7.1.1 |
+| Jackson core/databind | 3.3.1 |
 | flexmark-java | 0.64.8 |
-| openhtmltopdf / PDFBox | 1.2.0 / 3.0.8 |
-| Apache POI | 6.0.0, 전체 OOXML 스키마 |
+| openhtmltopdf / PDFBox | 1.3.1 / 3.0.8 |
+| Apache POI | 6.0.1, 전체 OOXML 스키마 |
 | Batik / XML Graphics Commons | 1.20 / 2.12 |
 | TwelveMonkeys WebP | 3.15.3 |
 | jsoup / Commons IO | 1.24.1 / 2.22.0 |

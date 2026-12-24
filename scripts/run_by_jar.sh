@@ -4,6 +4,8 @@ set -eu
 usage() {
   echo "Usage: sh scripts/run_by_jar.sh [-b|--build|-cb|--clean-build] [-- application-arguments...]"
   echo "Without a build option, run the JAR recorded in target/maven-archiver/pom.properties."
+  echo "Default port: 8085. Set SERVER_PORT or pass -- --server.port=9090."
+  echo "The --server.port argument takes precedence over SERVER_PORT."
 }
 
 BUILD=
@@ -20,8 +22,8 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 command -v java >/dev/null 2>&1 || { echo "run: ERROR: java is required" >&2; exit 1; }
 if [ -n "$BUILD" ]; then
-  command -v mvn >/dev/null 2>&1 || { echo "run: ERROR: mvn is required" >&2; exit 1; }
-  if [ "$BUILD" = clean ]; then mvn clean package; else mvn package; fi
+  [ -f ./mvnw ] || { echo "run: ERROR: Maven Wrapper not found: ./mvnw" >&2; exit 1; }
+  if [ "$BUILD" = clean ]; then sh ./mvnw clean package; else sh ./mvnw package; fi
 fi
 PROPERTIES=target/maven-archiver/pom.properties
 [ -f "$PROPERTIES" ] || { echo "run: ERROR: build metadata not found; run with --build" >&2; exit 1; }

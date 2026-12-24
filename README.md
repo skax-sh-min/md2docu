@@ -20,7 +20,7 @@ Markdown을 **PDF / DOCX**로 변환하고 **DOCX를 Markdown으로 역변환**�
 | 항목 | 기준 |
 |------|------|
 | Java | 21 이상, Java 21로 빌드·테스트 |
-| Maven | Maven Wrapper가 지정한 Maven 3.9.16을 사용하며, Wrapper 캐시에 없으면 다운로드합니다. 빌드·릴리즈 스크립트는 별도로 설치된 `mvn`을 사용합니다. |
+| Maven | 빌드·릴리즈 스크립트도 Maven Wrapper가 지정한 Maven 3.10.2를 사용하며, Wrapper 캐시에 없으면 다운로드합니다. 별도 Maven 설치는 필요하지 않습니다. |
 | Node.js | JavaScript 테스트용, 22 이상 권장. 기본 테스트 러너 사용, npm 설치 불필요 |
 | GitHub CLI | CLI 릴리즈 절차를 사용할 때만 필요. 웹 UI로 대체 가능 |
 
@@ -95,6 +95,7 @@ node --test src/test/js/scripts.test.cjs
 ./mvnw "-Dtest=DependencyCompatibilityTest" test
 ```
 
+Java 테스트는 기본적으로 별도 JVM 두 개에서 클래스 단위로 병렬 실행합니다. 병렬 실행 수는 `-Dtest.forkCount=1`처럼 변경할 수 있습니다.
 PowerShell에서는 점이 포함된 Maven `-D` 인자를 따옴표로 감싸세요.
 
 ### 한글 글꼴 테스트
@@ -176,10 +177,12 @@ java -jar "./target/md2docu-<version>.jar"
 java -jar ".\target\md2docu-<version>.jar"
 ```
 
-기본 접속 주소는 http://localhost:8080 입니다. Java 설치가 필요하며 브라우저에서 입력·변환·다운로드를 사용할 수 있습니다.
+기본 접속 주소는 http://localhost:8085 입니다. Java 설치가 필요하며 브라우저에서 입력·변환·다운로드를 사용할 수 있습니다.
 화면 하단에는 빌드된 프로젝트 버전과 Maven 빌드 시작 시각(UTC)이 표시됩니다. Maven 빌드 메타데이터 없이 실행하면 확인할 수 없다고 표시합니다. 빌드 시각이 JAR에 포함되므로 같은 소스를 다시 빌드해도 체크섬이 달라질 수 있습니다.
 
 ### 실행 설정 개요
+
+포트는 실행 인자 `--server.port=9090` 또는 환경 변수 `SERVER_PORT=9090`으로 변경할 수 있습니다. 둘 다 지정하면 실행 인자가 우선합니다. 스크립트에서는 실행 인자 앞에 `--`를 넣습니다. Windows cmd에서는 실행 전에 `set SERVER_PORT=9090`을 사용합니다.
 
 아래 `<version>`을 빌드된 JAR의 버전으로 바꾸세요.
 
@@ -188,6 +191,9 @@ java -jar ".\target\md2docu-<version>.jar"
 ```bash
 # 포트 변경 예제
 java -jar "./target/md2docu-<version>.jar" --server.port=9090
+
+# 환경 변수로 스크립트 포트 변경 (해당 명령에만 적용)
+SERVER_PORT=9090 sh scripts/run_by_jar.sh
 
 # 기본값을 유지하며 운영 외부 설정 추가
 java -jar "./target/md2docu-<version>.jar" \
@@ -199,6 +205,12 @@ java -jar "./target/md2docu-<version>.jar" \
 ```powershell
 # 포트 변경 예제
 java -jar ".\target\md2docu-<version>.jar" --server.port=9090
+
+# 환경 변수로 스크립트 포트 변경 (현재 PowerShell 세션에 적용)
+$env:SERVER_PORT = "9090"
+.\scripts\run_by_jar.cmd
+# 이후 기본 포트를 사용하려면 환경 변수 제거
+Remove-Item Env:SERVER_PORT
 
 # 기본값을 유지하며 운영 외부 설정 추가
 java -jar ".\target\md2docu-<version>.jar" `
@@ -230,9 +242,9 @@ sh scripts/release.sh --pr
 sh scripts/release.sh --help
 ```
 
-Windows에서는 각각 `.\scripts\release.cmd`로 실행합니다. 설치된 `mvn`, Java 21 이상, `unzip`과 SHA-256 도구(`sha256sum` 또는 `shasum`)가 필요합니다. 테스트를 실행할 때는 Node.js와 Git도 필요하며, Windows에서는 Git for Windows의 도구를 사용합니다. 기본 버전은 POM의 `-SNAPSHOT`을 제거한 값입니다. 첫 인자로 `1.2.3`처럼 지정하거나 `--next 1.2.4-SNAPSHOT`으로 다음 개발 버전을 지정할 수 있습니다.
+Windows에서는 각각 `.\scripts\release.cmd`로 실행합니다. 프로젝트의 Maven Wrapper(`mvnw`), Java 21 이상, `unzip`과 SHA-256 도구(`sha256sum` 또는 `shasum`)가 필요합니다. 별도 Maven 설치는 필요하지 않으며 Wrapper 캐시에 Maven이 없으면 다운로드합니다. 테스트를 실행할 때는 Node.js와 Git도 필요하며, Windows에서는 Git for Windows의 도구를 사용합니다. 기본 버전은 POM의 `-SNAPSHOT`을 제거한 값입니다. 첫 인자로 `1.2.3`처럼 지정하거나 `--next 1.2.4-SNAPSHOT`으로 다음 개발 버전을 지정할 수 있습니다.
 
-`--build-only` 외에는 깨끗한 작업 트리와 현재 브랜치가 `origin`의 같은 브랜치보다 뒤처지지 않았는지 확인하고 사용자 확인 후 릴리즈 커밋·태그와 다음 SNAPSHOT 커밋을 만듭니다. `main` 외의 브랜치는 `--any-branch`가 필요합니다. `--no-publish`는 로컬 커밋·태그까지만 수행합니다. 기본 모드는 GitHub CLI 인증이 필요하며 브랜치와 태그를 푸시하고 **초안** 릴리즈를 만듭니다. `--pr`은 릴리즈 브랜치에 커밋하며 게시 모드에서 PR도 생성합니다. 태그가 이력에 남도록 PR은 merge commit으로 병합하고, 초안은 병합 후 검토·게시하세요. `--notes-file`로 릴리즈 노트 파일을 지정할 수 있으며, `--skip-tests`는 Java와 JavaScript 테스트를 모두 생략합니다. 스크립트 실행 중 `mvn clean`이 기존 `target` 출력을 삭제합니다.
+`--build-only` 외에는 깨끗한 작업 트리와 현재 브랜치가 `origin`의 같은 브랜치보다 뒤처지지 않았는지 확인하고 사용자 확인 후 릴리즈 커밋·태그와 다음 SNAPSHOT 커밋을 만듭니다. `main` 외의 브랜치는 `--any-branch`가 필요합니다. `--no-publish`는 로컬 커밋·태그까지만 수행합니다. 기본 모드는 GitHub CLI 인증이 필요하며 브랜치와 태그를 푸시하고 **초안** 릴리즈를 만듭니다. `--pr`은 릴리즈 브랜치에 커밋하며 게시 모드에서 PR도 생성합니다. 태그가 이력에 남도록 PR은 merge commit으로 병합하고, 초안은 병합 후 검토·게시하세요. `--notes-file`로 릴리즈 노트 파일을 지정할 수 있으며, `--skip-tests`는 Java와 JavaScript 테스트를 모두 생략합니다. 스크립트 실행 중 `sh ./mvnw ... clean ...`이 기존 `target` 출력을 삭제합니다.
 
 배포 전 실제 뷰어·브라우저 확인과 한글 글꼴 테스트의 건너뜀 여부는 별도로 확인하고 릴리즈 노트에 기록하세요. 아래 수동 절차도 사용할 수 있습니다.
 
@@ -359,15 +371,15 @@ gh release create v1.2.3 `
 
 ## 기술 스택과 의존성 정책
 
-라이브러리 버전은 2026-11-30 확인 기준입니다. 자세한 의존성 버전 관리와 제외 규칙은 [pom.xml](pom.xml)을 기준으로 합니다.
+라이브러리 버전은 2026-12-22 확인 기준입니다. 자세한 의존성 버전 관리와 제외 규칙은 [pom.xml](pom.xml)을 기준으로 합니다.
 
 | 역할 | 버전 |
 |------|------|
-| Spring Boot / Framework | 4.2.0 / 7.1.0 |
-| Jackson core/databind | 3.3.0 |
+| Spring Boot / Framework | 4.2.1 / 7.1.1 |
+| Jackson core/databind | 3.3.1 |
 | flexmark-java | 0.64.8 |
-| openhtmltopdf / PDFBox | 1.2.0 / 3.0.8 |
-| Apache POI | 6.0.0, 전체 OOXML 스키마 |
+| openhtmltopdf / PDFBox | 1.3.1 / 3.0.8 |
+| Apache POI | 6.0.1, 전체 OOXML 스키마 |
 | Batik / XML Graphics Commons | 1.20 / 2.12 |
 | TwelveMonkeys WebP | 3.15.3 |
 | jsoup / Commons IO | 1.24.1 / 2.22.0 |

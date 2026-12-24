@@ -23,7 +23,7 @@
 ### 완료 작업 요약
 
 - **기능 현황:** Markdown 텍스트·MD/ZIP·URL → PDF/DOCX, DOCX → Markdown·챕터 ZIP, 미리보기·출력 설정·경고·다운로드를 제공한다. 사용법과 운영 상세는 [MANUAL.md](MANUAL.md)를 참고한다.
-- **의존성:** Java 21을 유지하며 Spring Boot 4.2.0, POI 6.0.0, openhtmltopdf 1.2.0, jsoup 1.24.1, Bootstrap 5.3.9 등을 사용한다. 상세 버전과 관리 기준은 [pom.xml](pom.xml)과 [README.md](README.md)를 참고한다.
+- **의존성:** Java 21을 유지하며 Spring Boot 4.2.1, POI 6.0.1, openhtmltopdf 1.3.1, jsoup 1.24.1, Bootstrap 5.3.9 등을 사용한다. 상세 버전과 관리 기준은 [pom.xml](pom.xml)과 [README.md](README.md)를 참고한다.
 - **호환성:** Boot 4·Jackson 3 마이그레이션과 Log4j 버전 정렬을 완료했다. 설정 읽기 실패는 로그와 HTTP 500으로 알리고, 쓰기 실패도 오류 응답으로 처리한다.
 - **B01 완료:** PDF 정제 후 DOM으로 이미지·링크 주소를 검증·처리하며, 이미지 누락·미지원 주소를 경고한다. 로컬·HTTP(S)·Base64 PNG, 목차 대상 위치, 링크 전략·앵커 ID 및 기존 접근 제한을 [PdfConverterTest.java](src/test/java/com/md2docu/service/PdfConverterTest.java)의 48개 사례와 ZIP 업로드 API로 검증했다.
 - **B02 완료:** ZIP 루트와 Markdown 부모 폴더를 분리해 PDF·DOCX에 전달한다. 문서 상대 경로·ZIP 루트 경로·상위 폴더·인코딩된 파일명을 처리하며, 범위 밖 참조 차단과 성공·실패 시 임시 폴더 정리를 검증했다. 경로 단위 16개와 ZIP API 44개 테스트를 추가했다.

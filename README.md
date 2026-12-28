@@ -20,7 +20,7 @@ Markdown을 **PDF / DOCX**로 변환하고 **DOCX를 Markdown으로 역변환**�
 | 항목 | 기준 |
 |------|------|
 | Java | 21 이상, Java 21로 빌드·테스트 |
-| Maven | 빌드·릴리즈 스크립트도 Maven Wrapper가 지정한 Maven 3.10.2를 사용하며, Wrapper 캐시에 없으면 다운로드합니다. 별도 Maven 설치는 필요하지 않습니다. |
+| Maven | 소스 빌드와 릴리즈는 Maven Wrapper를 사용합니다. JAR 실행 스크립트의 빌드 옵션에는 별도로 설치된 `mvn`이 필요합니다. |
 | Node.js | JavaScript 테스트용, 22 이상 권장. 기본 테스트 러너 사용, npm 설치 불필요 |
 | GitHub CLI | CLI 릴리즈 절차를 사용할 때만 필요. 웹 UI로 대체 가능 |
 
@@ -150,12 +150,13 @@ PowerShell에서는 점이 포함된 Maven `-D` 인자를 따옴표로 감싸세
 
 ### 빌드 JAR 실행
 
-스크립트는 현재 빌드의 버전을 `target/maven-archiver/pom.properties`에서 읽습니다. `-b`(`--build`)는 빌드 후 실행하고, `-cb`(`--clean-build`)는 기존 빌드 출력을 삭제하고 다시 빌드한 뒤 실행합니다. `--` 뒤의 인자는 애플리케이션에 전달합니다.
+스크립트는 현재 빌드의 버전을 `target/maven-archiver/pom.properties`에서 읽습니다. `-b`(`--build`)는 빌드 후 실행하고, `-cb`(`--clean-build`)는 기존 빌드 출력을 삭제하고 다시 빌드한 뒤 실행합니다. 빌드 옵션에 `-st`(`--skip-test`)를 더하면 테스트 실행을 생략합니다(테스트 코드는 컴파일). 빌드에는 설치된 `mvn`이 필요합니다. `--` 뒤의 인자는 애플리케이션에 전달합니다.
 
 **Bash**
 
 ```bash
 sh scripts/run_by_jar.sh -cb -- --server.port=9090
+sh scripts/run_by_jar.sh -b -st
 sh scripts/run_by_jar.sh
 ```
 
@@ -163,6 +164,7 @@ sh scripts/run_by_jar.sh
 
 ```powershell
 .\scripts\run_by_jar.cmd -cb -- --server.port=9090
+.\scripts\run_by_jar.cmd -b -st
 .\scripts\run_by_jar.cmd
 ```
 

@@ -11,8 +11,6 @@
 .mtj.tmp/
 
 # Package Files #
-*.jar
-!libs/maven/com/applauncher/app-launcher-integration/0.2.0/app-launcher-integration-0.2.0.jar
 *.war
 *.nar
 *.ear
@@ -29,3 +27,6 @@ replay_pid*
 .vscode/
 
 target/
+/build/
+/tmp/
+/temp/

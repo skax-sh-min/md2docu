@@ -72,10 +72,22 @@ class LauncherLifecycleIntegrationTest {
             assertThat(busy.statusCode()).isEqualTo(200);
             assertThat(busy.body()).contains("\"ready\":false", "문서 변환 중");
 
+            HttpResponse<String> denied = client.send(request("/internal/launcher/shutdown")
+                .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(denied.statusCode()).isEqualTo(403);
+
             HttpResponse<String> accepted = client.send(request("/internal/launcher/shutdown")
                 .header("X-Launcher-Token", "test-token")
                 .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(accepted.statusCode()).isEqualTo(202);
+            assertThat(accepted.headers().firstValue("Content-Type")).hasValueSatisfying(
+                value -> assertThat(value).startsWith("application/json"));
+            assertThat(accepted.body()).isEqualTo("{\"ready\":false,\"reason\":\"문서 변환 중\"}");
+            HttpResponse<String> repeated = client.send(request("/internal/launcher/shutdown")
+                .header("X-Launcher-Token", "test-token")
+                .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(repeated.statusCode()).isEqualTo(202);
+            assertThat(repeated.body()).isEqualTo("{\"ready\":false,\"reason\":\"문서 변환 중\"}");
             verify(shutdown).exitLater(anyString());
 
             // Substitute context.close() for the launcher's System.exit in this test JVM.

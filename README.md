@@ -47,6 +47,9 @@ java -version
 
 ## 소스코드 빌드
 
+`app-launcher-integration`의 JAR과 POM은 `libs/maven` 파일 저장소에 함께 포함되어 있습니다.
+소스 배포 및 CI 빌드에도 두 파일이 모두 필요합니다.
+
 **Bash / PowerShell 공통**
 
 ```bash

@@ -68,7 +68,7 @@ java -version
 ./mvnw verify
 
 # JavaScript 회귀 검증: Maven과 별도 실행
-node --test src/test/js/preview.test.cjs src/test/js/pdf-environment.test.cjs
+node --test src/test/js/preview.test.cjs src/test/js/pdf-environment.test.cjs src/test/js/launcher-admin.test.cjs
 
 # 릴리즈·실행 스크립트 테스트 (Windows에서는 Git for Windows 필요)
 node --test src/test/js/scripts.test.cjs
@@ -268,7 +268,7 @@ Windows에서는 각각 `.\scripts\release.cmd`로 실행합니다. 프로젝트
 (
     set -e
     ./mvnw clean verify
-    node --test src/test/js/preview.test.cjs src/test/js/pdf-environment.test.cjs
+    node --test src/test/js/preview.test.cjs src/test/js/pdf-environment.test.cjs src/test/js/launcher-admin.test.cjs
 
     version="1.2.3" # pom.xml에 확정한 실제 버전으로 변경
     jar="target/md2docu-$version.jar"
@@ -295,7 +295,7 @@ Windows에서는 각각 `.\scripts\release.cmd`로 실행합니다. 프로젝트
 ```powershell
 .\mvnw.cmd clean verify
 if ($LASTEXITCODE -ne 0) { throw "Java 검증 실패" }
-node --test src\test\js\preview.test.cjs src\test\js\pdf-environment.test.cjs
+node --test src\test\js\preview.test.cjs src\test\js\pdf-environment.test.cjs src\test\js\launcher-admin.test.cjs
 if ($LASTEXITCODE -ne 0) { throw "JavaScript 검증 실패" }
 
 $version = "1.2.3" # pom.xml에 확정한 실제 버전으로 변경

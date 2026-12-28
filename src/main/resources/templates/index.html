@@ -103,9 +103,12 @@
       <h1 class="mb-0">md2docu</h1>
       <p class="text-muted mb-0">Markdown → PDF / DOCX 변환 &nbsp;·&nbsp; DOCX → Markdown 역변환</p>
     </div>
-    <button class="btn btn-outline-secondary btn-sm mt-1" data-bs-toggle="modal" data-bs-target="#settingsModal">
-      &#9881; 출력 설정
-    </button>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-outline-secondary btn-sm mt-1" data-bs-toggle="modal" data-bs-target="#settingsModal">
+        &#9881; 출력 설정
+      </button>
+      <a class="btn btn-outline-secondary btn-sm mt-1 d-none" id="admin-settings-link" href="/admin">관리자 설정</a>
+    </div>
   </div>
   <div class="mb-4"></div>
 
@@ -903,6 +906,20 @@ System.out.println("Hello, md2docu!");
       }
     }
   });
+
+  async function updateAdminLink() {
+    try {
+      const response = await fetch('/api/admin/launcher', { cache: 'no-store' });
+      if (response.status === 404) return;
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const status = await response.json();
+      document.getElementById('admin-settings-link').classList.toggle('d-none', !status.available);
+    } catch (e) {
+      document.getElementById('admin-settings-link').classList.add('d-none');
+    }
+    setTimeout(updateAdminLink, 10000);
+  }
+  updateAdminLink();
 </script>
 </body>
 </html>

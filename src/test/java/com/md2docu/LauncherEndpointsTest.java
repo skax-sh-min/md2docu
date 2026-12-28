@@ -1,6 +1,8 @@
 package com.md2docu;
 
 import com.applauncher.spring.LauncherShutdown;
+import com.md2docu.model.ConvertOptions;
+import com.md2docu.service.ConvertService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -9,6 +11,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -25,6 +28,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LauncherEndpointsTest {
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private ConvertService convertService;
 
     @MockitoBean
     private LauncherShutdown shutdown;
@@ -50,5 +56,18 @@ class LauncherEndpointsTest {
         mvc.perform(post("/internal/launcher/shutdown").header("X-Launcher-Token", "test-token"))
             .andExpect(status().isAccepted());
         verify(shutdown).exitLater(anyString());
+    }
+
+    @Test
+    void stopCheckReturnsReadyAfterSuccessfulAndFailedConversions() throws Exception {
+        convertService.convertText("Hello", "docx", new ConvertOptions());
+        mvc.perform(get("/internal/launcher/stop-check").header("X-Launcher-Token", "test-token"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.ready").value(true));
+        assertThatThrownBy(() -> convertService.convertText("", "docx", new ConvertOptions()))
+            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        mvc.perform(get("/internal/launcher/stop-check").header("X-Launcher-Token", "test-token"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.ready").value(true));
     }
 }

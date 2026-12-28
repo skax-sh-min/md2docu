@@ -30,6 +30,7 @@
       <h2 class="h5">md2docu 업데이트 및 재시작</h2>
       <p class="small text-muted">버튼은 런처가 해당 작업을 허용할 때 사용할 수 있습니다.
         재시작은 진행 중인 변환의 정지 확인을 건너뛰며, 메모리에 보관된 변환 결과가 사라집니다.</p>
+      <p class="small text-muted" id="admin-api-hint" aria-live="polite"></p>
       <dl class="row">
         <dt class="col-sm-4">업데이트 소스</dt><dd class="col-sm-8" id="admin-source">-</dd>
         <dt class="col-sm-4">현재 버전</dt><dd class="col-sm-8" id="admin-current">-</dd>
@@ -65,10 +66,24 @@
     const error = document.getElementById('admin-connection-error');
     error.classList.toggle('d-none', Boolean(available));
     error.textContent = available ? '' : '런처 연결을 확인할 수 없습니다. 연결이 복구되면 다시 표시됩니다.';
-    adminText('connection', available ? adminStatus.connection : '연결되지 않음');
+    const connection = adminStatus?.mode === 'UNMANAGED' ? '등록됨 (현재 연결 상태 미확인)'
+      : adminStatus?.connection === 'CONNECTED' ? '연결됨'
+      : adminStatus?.connection === 'MANAGED' ? '런처에서 실행됨' : adminStatus?.connection;
+    adminText('connection', available ? connection : '연결되지 않음');
     adminText('launcher-url', available ? adminStatus.launcherUrl : null);
     adminText('app-id', available ? adminStatus.appId : null);
-    adminText('api-mode', available ? adminStatus.mode : null);
+    adminText('api-mode', available ? (adminStatus.mode === 'OK' ? '사용 가능'
+      : adminStatus.mode === 'UNMANAGED' ? '사용 불가' : adminStatus.mode) : null);
+    const disabled = update ? [
+      !update.canCheck && '업데이트 확인',
+      !update.canApply && '업데이트 적용',
+      !update.canRestart && '재시작'
+    ].filter(Boolean) : [];
+    document.getElementById('admin-api-hint').textContent = !available ? ''
+      : adminStatus.mode === 'UNMANAGED' ? '앱용 API를 사용할 수 없어 작업 버튼이 비활성화되었습니다. 런처 설정을 확인하세요.'
+      : !update ? '업데이트 상태를 가져오지 못했습니다.'
+      : (disabled.length ? disabled.join(', ') + ' 기능은 런처 설정 또는 업데이트 소스를 확인하세요. ' : '')
+        + '적용은 새 버전이 있을 때, 대기 취소는 정지 대기 중일 때 가능합니다.';
     adminText('source', update?.source);
     adminText('current', update?.current);
     adminText('latest', update?.latest);
@@ -87,7 +102,7 @@
     if (adminBusy) return;
     const revision = ++adminRevision;
     try {
-      const response = await fetch('/api/admin/launcher', { cache: 'no-store' });
+      const response = await fetch('/api/admin/launcher?live=true', { cache: 'no-store' });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const status = await response.json();
       if (revision !== adminRevision) return;

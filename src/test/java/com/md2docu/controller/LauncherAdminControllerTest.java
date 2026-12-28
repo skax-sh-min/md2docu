@@ -51,7 +51,9 @@ class LauncherAdminControllerTest {
             .andExpect(jsonPath("$.update.current").value("0.1.0"))
             .andExpect(jsonPath("$.csrfToken").isNotEmpty()).andReturn();
         assertThat(result.getResponse().getContentAsString()).doesNotContain("secret-token");
-        mvc.perform(get("/admin")).andExpect(status().isOk()).andExpect(view().name("admin"));
+        mvc.perform(get("/admin")).andExpect(status().isOk()).andExpect(view().name("admin"))
+            .andExpect(header().string("Content-Security-Policy", "frame-ancestors 'none'"))
+            .andExpect(header().string("X-Frame-Options", "DENY"));
     }
 
     @Test
@@ -74,6 +76,18 @@ class LauncherAdminControllerTest {
             "md2docu", null, null, null));
         mvc.perform(get(ENDPOINT)).andExpect(status().isOk())
             .andExpect(jsonPath("$.available").value(true)).andExpect(jsonPath("$.mode").value("UNMANAGED"));
+    }
+
+    @Test
+    void liveStatusRefreshesLauncherInsteadOfUsingCachedState() throws Exception {
+        var waiting = update(new LauncherClient.Job("0.2.0", "waiting-stop", null, "변환 중", null));
+        when(client.refresh()).thenReturn(launcherStatus("http://127.0.0.1:7070", waiting));
+        mvc.perform(get(ENDPOINT)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.update.job").doesNotExist());
+        verify(client, never()).refresh();
+        mvc.perform(get(ENDPOINT).param("live", "true")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.update.job.stage").value("waiting-stop"));
+        verify(client).refresh();
     }
 
     @Test

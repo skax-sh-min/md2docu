@@ -90,7 +90,7 @@ test('admin page uses session CSRF token and selected version, then refreshes', 
   h.requests[1].respond({ message: '요청 접수' }, 202);
   await flush();
   assert.equal(h.node('admin-message').textContent, '요청 접수');
-  assert.equal(h.requests[2].url, '/api/admin/launcher');
+  assert.equal(h.requests[2].url, '/api/admin/launcher?live=true');
   h.requests[2].respond(connected({ available: false, canApply: false }));
   await flush();
   assert.equal(h.node('admin-apply').disabled, true);
@@ -116,6 +116,32 @@ test('restart confirmation, failures and reconnection are visible', async () => 
   h.requests[3].respond(connected());
   await flush();
   assert.equal(h.node('admin-restart').disabled, false);
+});
+
+test('live polling enables cancellation when an update begins waiting', async () => {
+  const h = harness(adminScript, adminHtml);
+  assert.equal(h.requests[0].url, '/api/admin/launcher?live=true');
+  h.requests[0].respond(connected());
+  await flush();
+  assert.equal(h.node('admin-cancel').disabled, true);
+  h.poll();
+  h.requests[1].respond(connected({ job: { stage: 'waiting-stop', waitReason: '변환 중' } }));
+  await flush();
+  assert.equal(h.node('admin-cancel').disabled, false);
+});
+
+test('admin page explains unavailable API and disabled permissions', async () => {
+  const h = harness(adminScript, adminHtml);
+  h.requests[0].respond({ available: true, connection: 'CONNECTED', mode: 'UNMANAGED', update: null });
+  await flush();
+  assert.match(h.node('admin-connection').textContent, /현재 연결 상태 미확인/);
+  assert.match(h.node('admin-api-hint').textContent, /앱용 API/);
+  h.poll();
+  h.requests[1].respond(connected({ canCheck: false, canRestart: false }));
+  await flush();
+  assert.match(h.node('admin-api-hint').textContent, /업데이트 확인.*재시작/);
+  assert.equal(h.node('admin-check').disabled, true);
+  assert.equal(h.node('admin-restart').disabled, true);
 });
 
 test('main-page admin link appears only for an available launcher', async () => {

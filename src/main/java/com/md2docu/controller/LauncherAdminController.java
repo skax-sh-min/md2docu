@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -40,16 +41,19 @@ final class LauncherAdminController {
     @GetMapping("/admin")
     String page(HttpServletRequest request, HttpServletResponse response) {
         access.requireLocal(request);
-        if (connected() == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if (connected(false) == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         response.setHeader("Cache-Control", "no-store");
+        response.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
+        response.setHeader("X-Frame-Options", "DENY");
         return "admin";
     }
 
     @GetMapping("/api/admin/launcher")
     @ResponseBody
-    ResponseEntity<Snapshot> status(HttpServletRequest request) {
+    ResponseEntity<Snapshot> status(HttpServletRequest request,
+                                    @RequestParam(defaultValue = "false") boolean live) {
         access.requireLocal(request);
-        Connected connected = connected();
+        Connected connected = connected(live);
         Snapshot snapshot = connected == null
             ? new Snapshot(false, null, null, null, null, null, null)
             : new Snapshot(true, access.token(request), connected.connection().state().name(),
@@ -107,14 +111,14 @@ final class LauncherAdminController {
 
     private Connected requireAction(HttpServletRequest request) {
         access.requireMutation(request);
-        Connected connected = connected();
+        Connected connected = connected(false);
         if (connected == null || connected.status().mode() != LauncherClient.Mode.OK || connected.status().update() == null) {
             throw unavailable();
         }
         return connected;
     }
 
-    private Connected connected() {
+    private Connected connected(boolean live) {
         LauncherClient client = clients.getIfAvailable();
         LauncherConnection connection = connections.getIfAvailable();
         if (client == null || connection == null) return null;
@@ -126,7 +130,7 @@ final class LauncherAdminController {
         if (url == null || url.isBlank()) url = environment.getProperty("LAUNCHER_LIFECYCLE_URL", "");
         String localUrl = localUrl(url);
         if (localUrl == null) return null;
-        LauncherClient.Status status = client.status();
+        LauncherClient.Status status = live ? client.refresh() : client.status();
         if (status.mode() != LauncherClient.Mode.OK && status.mode() != LauncherClient.Mode.UNMANAGED) return null;
         if (status.launcherUrl() != null && localUrl(status.launcherUrl()) == null) return null;
         return new Connected(client, registration, status, localUrl);

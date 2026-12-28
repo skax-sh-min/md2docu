@@ -14,6 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -23,8 +24,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class LauncherAdminIntegrationTest {
     @Test
-    void realLauncherClientReadsStatusAndSendsAuthorizedCheck() throws Exception {
+    void realLauncherClientRefreshesWaitingStateAndCancels() throws Exception {
         var requests = new CopyOnWriteArrayList<String>();
+        var waiting = new AtomicBoolean();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/apps/md2docu/update", exchange -> {
             try (exchange) {
@@ -35,8 +37,10 @@ class LauncherAdminIntegrationTest {
                 requests.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
                 String body = """
                     {"source":"github","current":"1.0","latest":"2.0","available":true,
-                     "canCheck":true,"canApply":true,"canRestart":true}
-                    """;
+                     "canCheck":true,"canApply":true,"canRestart":true%s}
+                    """.formatted(waiting.get() ? """
+                    ,"job":{"version":"2.0","stage":"waiting-stop","waitReason":"busy"}
+                    """ : "");
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
                 exchange.sendResponseHeaders(200, bytes.length);
@@ -63,8 +67,16 @@ class LauncherAdminIntegrationTest {
             mvc.perform(post("/api/admin/launcher/check").session(session).header("Origin", "http://localhost")
                     .header("X-CSRF-Token", token))
                 .andExpect(status().isAccepted());
+            waiting.set(true);
+            mvc.perform(get("/api/admin/launcher").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.update.job").doesNotExist());
+            mvc.perform(get("/api/admin/launcher").param("live", "true").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.update.job.stage").value("waiting-stop"));
+            mvc.perform(post("/api/admin/launcher/cancel").session(session).header("Origin", "http://localhost")
+                    .header("X-CSRF-Token", token))
+                .andExpect(status().isAccepted());
             assertThat(requests).containsExactly("GET /apps/md2docu/update", "POST /apps/md2docu/update/check",
-                "GET /apps/md2docu/update");
+                "GET /apps/md2docu/update", "GET /apps/md2docu/update", "POST /apps/md2docu/update/cancel");
         } finally {
             server.stop(0);
         }

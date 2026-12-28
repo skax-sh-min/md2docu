@@ -128,7 +128,8 @@ shutdown.url=http://127.0.0.1:8085/internal/launcher/shutdown
 노출하지 마세요. health는 토큰 없이 응답하지만 접근 주소 검사를 적용합니다. 자세한 등록·승인과
 업데이트 설정은 [app-launcher Java 연동 가이드](https://github.com/skax-sh-min/app-launcher/blob/main/docs/JAVA-APP-INTEGRATION.md)를 참고하세요.
 
-업데이트 전 정지 확인은 일반 중지나 재시작을 막지 않으며 확인 직후 새 요청이 시작될 수도
+파일·텍스트·URL 변환과 DOCX 역변환이 진행 중이면 업데이트 전 정지 확인이 대기합니다.
+이 확인은 일반 중지나 재시작을 막지 않으며 확인 직후 새 요청이 시작될 수도
 있습니다. 종료 시 진행 중인 요청의 완료 시간에 맞춰 Spring의 종료 대기 시간과 런처의
 `shutdown.timeout`을 점검하세요. 변환 결과는 메모리에 보관하므로 앱이 종료되면 사라집니다.
 

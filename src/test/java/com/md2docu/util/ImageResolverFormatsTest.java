@@ -33,6 +33,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import java.net.URLConnection;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,7 +41,7 @@ import static org.mockito.Mockito.*;
 
 class ImageResolverFormatsTest {
     @TempDir Path directory;
-    private final ImageResolver resolver = new ImageResolver();
+    private final ImageResolver resolver = new ImageResolver(this::downloadMocked);
     private final List<ConvertWarning> warnings = new ArrayList<>();
     private HttpURLConnection connection;
 
@@ -329,6 +330,29 @@ class ImageResolverFormatsTest {
         MockedStatic<URI> mocked = mockStatic(URI.class, CALLS_REAL_METHODS);
         mocked.when(() -> URI.create(src)).thenReturn(uri);
         return mocked;
+    }
+
+    private ImageResolver.RemoteImage downloadMocked(String src, int timeout, long maxBytes) throws IOException {
+        URLConnection raw = URI.create(src).toURL().openConnection();
+        HttpURLConnection connection = (HttpURLConnection) raw;
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(timeout);
+        connection.setReadTimeout(timeout);
+        if (connection.getContentLengthLong() > maxBytes) {
+            connection.disconnect();
+            throw new PinnedRemoteFetch.BodyTooLargeException();
+        }
+        if (connection.getResponseCode() != 200) {
+            connection.disconnect();
+            throw new IOException("HTTP " + connection.getResponseCode());
+        }
+        try {
+            byte[] data = connection.getInputStream().readNBytes((int) maxBytes + 1);
+            if (data.length > maxBytes) throw new PinnedRemoteFetch.BodyTooLargeException();
+            return new ImageResolver.RemoteImage(data, connection.getContentType());
+        } finally {
+            connection.disconnect();
+        }
     }
 
     private void assertWarning(String type, String src) {

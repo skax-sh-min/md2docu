@@ -70,7 +70,7 @@ java -version
 ./mvnw verify
 
 # JavaScript 회귀 검증: Maven과 별도 실행
-node --test src/test/js/preview.test.cjs src/test/js/pdf-environment.test.cjs src/test/js/launcher-admin.test.cjs
+node --test src/test/js/preview.test.cjs src/test/js/pdf-environment.test.cjs src/test/js/launcher-admin.test.cjs src/test/js/ui-hardening.test.cjs
 
 # 릴리즈·실행 스크립트 테스트 (Windows에서는 Git for Windows 필요)
 node --test src/test/js/scripts.test.cjs
@@ -135,6 +135,8 @@ PowerShell에서는 점이 포함된 Maven `-D` 인자를 따옴표로 감싸세
 2026-12-29 app-launcher 0.3.0 연동 변경은 별도 프로젝트 복사본에서 관련 Java 22개와 JavaScript 77개를
 실패·오류·건너뜀 없이 확인했습니다. 실제 실행 중인 app-launcher와의 등록·업데이트·중지·재시작
 종단 간 검증은 포함하지 않습니다.
+같은 날 QA 안정화 변경 후 전체 **Java 716개**와 **JavaScript 94개**를 별도 프로젝트 복사본에서
+실패·오류·건너뜀 없이 확인했습니다. 릴리즈 스크립트 테스트 15개는 JavaScript 검증에 별도 포함됩니다.
 
 - Java: 호환성 103, 변환 API 65, 환경 API 10, 글꼴 검사 12, 한글 PDF 7, 입력 검증 57, 실제 URL 다운로드 6, 업로드 한도 4, 결과 보관 31, 보관 API 13, DOCX 구조 40, 링크 52, 역변환 42, Markdown 37, PDF 49, 설정 저장 23, 설정 API 5, 출력 설정 7, 이미지 경로 16, 형식/한도 53, 출력 21.
 - JavaScript: 실제 템플릿 핸들러의 미리보기 요청 경쟁·상태·재시도 44개, PDF 환경 안내 22개. Maven 합계에 포함하지 않습니다.
@@ -230,7 +232,7 @@ java -jar ".\target\md2docu-<version>.jar" `
 | 설정 구분 | 설정 위치·반영 | 상세 |
 |-----------|----------------|------|
 | 포트·바인딩·JVM·외부 설정·로그 | JVM/실행 인자·외부 properties, 재시작 | [실행 설정 상세](MANUAL.md#실행-설정-상세) |
-| 업로드·ZIP 한도·결과 TTL/용량 | `application.properties` 또는 실행 인자, 재시작 | [크기 제한과 결과 보관](MANUAL.md#크기-제한과-결과-보관) |
+| JSON·업로드·ZIP·동시 변환·결과 한도 | `application.properties` 또는 실행 인자, 재시작 | [크기 제한과 결과 보관](MANUAL.md#크기-제한과-결과-보관) |
 | PDF 글꼴 후보 | 서버 OS별 기본 경로, `app.pdf.font.paths`로 재정의, 시작 시 검사 | [글꼴 설정](MANUAL.md#pdf-글꼴-검사와-한글-안내) |
 | 글자 크기·줄 간격·여백 | UI/API, 서버 계정별 설정 파일, 다음 변환부터 | [출력 설정](MANUAL.md#출력-설정) |
 | 변환별 옵션 | UI/API 요청마다 지정 | [변환 옵션](MANUAL.md#변환-옵션) |
@@ -274,7 +276,7 @@ Windows에서는 각각 `.\scripts\release.cmd`로 실행합니다. 프로젝트
 (
     set -e
     ./mvnw clean verify
-    node --test src/test/js/preview.test.cjs src/test/js/pdf-environment.test.cjs src/test/js/launcher-admin.test.cjs
+    node --test src/test/js/preview.test.cjs src/test/js/pdf-environment.test.cjs src/test/js/launcher-admin.test.cjs src/test/js/ui-hardening.test.cjs
 
     version="1.2.3" # pom.xml에 확정한 실제 버전으로 변경
     jar="target/md2docu-$version.jar"
@@ -301,7 +303,7 @@ Windows에서는 각각 `.\scripts\release.cmd`로 실행합니다. 프로젝트
 ```powershell
 .\mvnw.cmd clean verify
 if ($LASTEXITCODE -ne 0) { throw "Java 검증 실패" }
-node --test src\test\js\preview.test.cjs src\test\js\pdf-environment.test.cjs src\test\js\launcher-admin.test.cjs
+node --test src\test\js\preview.test.cjs src\test\js\pdf-environment.test.cjs src\test\js\launcher-admin.test.cjs src\test\js\ui-hardening.test.cjs
 if ($LASTEXITCODE -ne 0) { throw "JavaScript 검증 실패" }
 
 $version = "1.2.3" # pom.xml에 확정한 실제 버전으로 변경
@@ -396,7 +398,7 @@ gh release create v1.2.3 `
 | jsoup / Commons IO | 1.24.1 / 2.22.0 |
 | Xalan / Serializer | 2.7.3 |
 | Lombok / Log4j API·브리지 | 1.18.48 / 2.26.1 |
-| Bootstrap | 5.3.9, CDN |
+| Bootstrap | 5.3.9, JAR에 포함된 로컬 정적 자산 |
 | app-launcher integration | 0.3.0, 파일 Maven 저장소 |
 
 Boot BOM·부모 POM의 전이 의존성/플러그인 관리를 기본으로 하고, 호환되는 최신 정식 라이브러리는 버전을 재정의합니다. Log4j는 POI 6 요구 버전보다 낮아지지 않도록 정렬하며 PDF·POI·Batik 모듈은 각 공통 버전 속성으로 맞춥니다. 구형 PDF/Batik 전이 의존성, `poi-ooxml-lite` 중복 스키마는 제외합니다. Jackson 3는 `tools.jackson`을 사용하되 annotations는 공식 2.x 패키지를 유지합니다. `xml-apis` 2.0.2는 1.0.b2로 재배치되는 버전이므로 1.4.01을 유지합니다. 아래 명령으로 해석 결과를 점검하세요.
@@ -413,9 +415,10 @@ Boot BOM·부모 POM의 전이 의존성/플러그인 관리를 기본으로 하
 
 - **DOCX 변환 지원 확대와 표시 검증:** 미지원 편집 구조·병합 레이아웃·페이지 배치와 북마크 대상의 역변환 지원을 검토합니다. 생성한 링크·북마크의 실제 Word/LibreOffice 동작은 별도 수동 확인이 필요합니다.
 - **최종 문서 기반 미리보기:** 현재 HTML 미리보기는 최종 페이지 배치·출력 설정을 재현하지 않습니다. 실제 PDF/DOCX 기반 미리보기는 별도 개선 제안입니다.
-- **결과 영속화와 자원 사용 제어:** 결과는 임시 메모리 보관이며 재시작 복구·디스크 저장·전체 변환/다운로드 메모리와 동시 실행 수 제한은 제공하지 않습니다. 영속 저장과 전체 처리 자원 제어를 후속 과제로 검토합니다.
+- **결과 영속화와 자원 사용 제어:** 결과는 임시 메모리 보관이며 재시작 복구·디스크 저장·전체 렌더링 메모리·작업 시간·다운로드 연결 수 제한은 제공하지 않습니다. 입력·ZIP·동시 변환·결과 보관 한도는 적용합니다. 영속 저장과 전체 처리 자원 제어를 후속 과제로 검토합니다.
 - **PDF 글꼴 검증 범위 확대:** 현재 검사는 설정 후보·기본 한글 샘플 범위입니다. 모든 글리프·사용자가 선택한 글꼴·서체 조합과 최종 표시를 인증하지 않으므로 추가 검증이 필요합니다.
 - **app-launcher 종단 간 검증:** 자동 등록, 승인, 실제 업데이트, 중지·재시작 대기와 취소는 로컬 모의 요청과 실제 런처 서버 모두에서 별도 운영 검증이 필요합니다.
+- **보안 경계의 운영 검증:** JSON·ZIP·동시 변환 제한과 공개 주소 고정 연결은 자동 검증했지만 외부 실제 TLS 호스트·프록시·대규모 부하는 배포 환경에서 별도 측정이 필요합니다.
 
 운영 중 적용되는 제한과 대응 방법은 [MANUAL.md](MANUAL.md#현재-제한-사항)를 참고하세요.
 

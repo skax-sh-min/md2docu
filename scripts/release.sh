@@ -134,7 +134,7 @@ if [ "$SKIP_TESTS" -eq 1 ]; then
 else
   info "building and running Java and JavaScript tests"
   sh ./mvnw -B clean verify || die "Maven build or Java tests failed"
-  node --test src/test/js/preview.test.cjs src/test/js/pdf-environment.test.cjs src/test/js/launcher-admin.test.cjs src/test/js/scripts.test.cjs || die "JavaScript tests failed"
+  node --test src/test/js/preview.test.cjs src/test/js/pdf-environment.test.cjs src/test/js/launcher-admin.test.cjs src/test/js/ui-hardening.test.cjs src/test/js/scripts.test.cjs || die "JavaScript tests failed"
 fi
 
 SOURCE="target/$JAR"

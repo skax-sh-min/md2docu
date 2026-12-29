@@ -41,7 +41,7 @@
 - Java 21을 준비하고 배포 JAR의 SHA-256을 릴리즈의 체크섬과 비교합니다.
 - 서버 계정에 출력 설정 저장 폴더와 Java 임시 폴더의 읽기·쓰기 권한을 부여합니다. ZIP 압축 해제는 Java 임시 폴더를 사용합니다.
 - 한글 PDF용 글꼴은 별도로 설치하고 사용·임베딩 권한을 확인합니다. [PDF 글꼴 검사와 한글 안내](#pdf-글꼴-검사와-한글-안내)를 따르세요.
-- 사용자 인증·권한 분리와 전체 동시 변환 수 제한을 제공하지 않습니다. 외부 공개 시 접근 제한·TLS·요청 제한은 프록시 등 배포 환경에서 별도로 구성하세요. Bootstrap CDN 접근이 없는 환경에서는 UI 자산 제공 방식도 점검하세요.
+- 사용자 인증·권한 분리는 제공하지 않으며 동시 변환은 설정한 작업 수만 즉시 수용합니다. 외부 공개 시 접근 제한·TLS·요청 제한은 프록시 등 배포 환경에서 별도로 구성하세요. Bootstrap은 JAR 안의 정적 자산이므로 실행에 외부 CDN 접근이 필요하지 않습니다.
 
 ## 실행 설정 상세
 
@@ -329,6 +329,7 @@ MD 파일만 업로드하면 함께 저장된 로컬 PNG를 읽을 수 없습니
 
 - `https://github.com/`의 `blob` 링크와 `https://gitlab.com/`의 `/-/blob/` 링크를 Raw URL로 변환합니다.
 - HTTP(S)만 허용하며 URL의 자격 증명과 내부 네트워크 주소는 거부합니다. URL로 가져온 Markdown의 상대 이미지 주소는 Raw 문서 URL을 기준으로 해석합니다.
+- 모든 DNS 결과를 공개 주소로 검사하고 선택한 주소에 연결을 고정합니다. 루프백·사설망·링크 로컬·CGNAT·멀티캐스트·ULA·문서용 대역과 혼합 공개/내부 DNS 결과를 거부합니다.
 - URL 경로가 `.md` 또는 `.zip`으로 끝나야 하며, 확장자는 다운로드 전에 확인합니다. 다운로드 최대 크기는 10MiB(10,485,760바이트)입니다.
 - HTTP 리다이렉트는 따라가지 않습니다. 리다이렉트 오류 시 최종 Raw URL을 직접 사용하세요.
 - 로그인·인증 헤더가 필요한 비공개 문서 가져오기는 지원하지 않습니다.
@@ -522,9 +523,11 @@ Word/LibreOffice에서 링크 내부 이미지 클릭과 외부·로컬·북마�
 | HTTP | 의미 |
 |------|------|
 | 400 | 잘못된 옵션·타입·JSON·URL, 빈 Markdown/파일, 잘못된 UTF-8, 손상된 ZIP/DOCX, 본문 영역·DOCX 목록 깊이 제한 위반 |
+| 403 | 설정 변경의 세션 CSRF 토큰 또는 동일 출처(`Origin`)가 없음 |
 | 404 | 없거나 만료·퇴출된 변환 작업의 다운로드·경고 조회 |
 | 413 | 업로드·요청·ZIP 압축 해제·URL 다운로드 크기 초과, 단일 변환 결과가 결과 보관 총 용량 상한 초과 |
 | 415 | 지원하지 않는 변환 형식·파일 확장자·Content-Type |
+| 429 | 동시에 실행 중인 변환 수가 `app.convert.max-concurrent`를 초과 |
 | 500 | 서버 내부 I/O·예상하지 못한 처리 실패 |
 | 502 | 원격 호스트 조회·통신·HTTP 오류 또는 따라가지 않는 리다이렉트 |
 | 504 | 원격 URL 요청 타임아웃 |
@@ -568,6 +571,9 @@ Word/LibreOffice에서 링크 내부 이미지 클릭과 외부·로컬·북마�
 | 업로드 파일 최대 크기 | 200MB | `spring.servlet.multipart.max-file-size` |
 | multipart 요청 최대 크기 | 210MB | `spring.servlet.multipart.max-request-size` |
 | ZIP 압축 해제 최대 크기 | 350MB | `app.zip.max-extract-bytes` |
+| ZIP 최대 항목 수 | 10,000개 | `app.zip.max-entries` |
+| JSON 변환·미리보기 요청 최대 크기 | 2MiB (2,097,152바이트) | `app.http.max-json-bytes` |
+| 동시에 실행할 변환 | 2개 | `app.convert.max-concurrent` |
 | URL 다운로드 최대 크기 | 10MiB (10,485,760바이트) | 현재 코드 상수 |
 | URL 다운로드 시간 | 15초 | 응답 헤더와 본문 수신을 합친 제한, 현재 코드 상수 |
 | 이미지 한 개의 바이트 크기 | 50MiB (52,428,800바이트) | 로컬·HTTP(S)·Base64 공통 상수 |
@@ -578,6 +584,7 @@ Word/LibreOffice에서 링크 내부 이미지 클릭과 외부·로컬·북마�
 | 만료 결과 정리 간격 | 60,000ms (1분) | `app.convert.cleanup-interval-ms` |
 
 위 결과 보관 값은 [application.properties](src/main/resources/application.properties)에서 변경할 수 있고, 실행 인자로도 재정의할 수 있습니다. TTL·개수·총 바이트 한도는 양수여야 하며 0·음수·잘못된 타입은 서버 시작 시 거부합니다. 변경 값은 서버 시작 시 읽으며 런타임 설정 UI는 제공하지 않습니다.
+JSON 본문과 동시 변환 제한도 시작 시 읽습니다. 동시 변환 허용량을 초과하면 새 요청은 큐에 넣지 않고 HTTP 429로 거부합니다. ZIP 항목 수 초과는 HTTP 413, 너무 긴 경로나 중복 이름은 HTTP 400으로 거부합니다.
 
 URL 다운로드는 본문이 멈추거나 조금씩 계속 도착해도 같은 15초 기한을 적용하고, 초과 시 요청을 취소해 HTTP 504를 반환합니다. 10MiB 초과도 수신 중 중단하고 HTTP 413으로 알립니다. 원격 HTTP 오류·리다이렉트는 불필요한 본문을 기다리지 않고 연결을 정리한 뒤 HTTP 502로 알립니다. 이 제한은 URL 파일 다운로드에 대한 것으로 DNS 검증·이미지 처리·최종 변환 전체의 실행 시간 제한은 아닙니다.
 
@@ -587,11 +594,14 @@ URL 다운로드는 본문이 멈추거나 조금씩 계속 도착해도 같은 
 java -jar "./target/md2docu-<version>.jar" \
     --spring.servlet.multipart.max-file-size=200MB \
     --spring.servlet.multipart.max-request-size=210MB \
+    --app.http.max-json-bytes=2097152 \
     --app.zip.max-extract-bytes=367001600 \
+    --app.zip.max-entries=10000 \
     --app.convert.temp-expiry-seconds=3600 \
     --app.convert.max-stored-results=500 \
     --app.convert.max-stored-bytes=268435456 \
-    --app.convert.cleanup-interval-ms=60000
+    --app.convert.cleanup-interval-ms=60000 \
+    --app.convert.max-concurrent=2
 ```
 
 **PowerShell**
@@ -600,11 +610,14 @@ java -jar "./target/md2docu-<version>.jar" \
 java -jar ".\target\md2docu-<version>.jar" `
     --spring.servlet.multipart.max-file-size=200MB `
     --spring.servlet.multipart.max-request-size=210MB `
+    --app.http.max-json-bytes=2097152 `
     --app.zip.max-extract-bytes=367001600 `
+    --app.zip.max-entries=10000 `
     --app.convert.temp-expiry-seconds=3600 `
     --app.convert.max-stored-results=500 `
     --app.convert.max-stored-bytes=268435456 `
-    --app.convert.cleanup-interval-ms=60000
+    --app.convert.cleanup-interval-ms=60000 `
+    --app.convert.max-concurrent=2
 ```
 
 결과는 **메모리에 임시 보관하며 서버 재시작 시 사라집니다**. 결과 저장용 디스크 파일이나 재시작 복구는 이번 범위에 포함하지 않습니다.
@@ -613,7 +626,7 @@ java -jar ".\target\md2docu-<version>.jar" `
 - 저장·조회·만료 정리·퇴출은 같은 잠금으로 보호합니다. 저장 전 만료 결과를 정리하고, 개수 또는 총 바이트 한도를 지킬 때까지 가장 오래 **저장한** 결과부터 제거합니다. 조회 순서로 퇴출 순서를 변경하지 않습니다.
 - 한도에 정확히 맞는 결과는 허용합니다. 단일 결과가 총 바이트 상한보다 크면 HTTP 413으로 거부하며, 이 요청 때문에 기존 결과를 퇴출하지 않습니다.
 - 다운로드가 만료·퇴출 전에 결과 스냅샷을 확보했다면 이미 시작한 전송은 완료할 수 있습니다. 이후 새 다운로드·경고 조회는 404입니다. 두 조회의 정상 응답에는 `Cache-Control: no-store`를 지정합니다.
-- UI는 보관 기한과 한도·재시작에 따른 조기 삭제 가능성을 안내합니다. 자동 다운로드·재다운로드가 가능하더라도 필요한 결과는 바로 저장하세요.
+- UI는 자동 다운로드와 수동 다운로드를 실제 `fetch` 응답으로 확인합니다. 만료·퇴출로 HTTP 404가 되면 버튼을 비활성화하고 다시 변환하도록 안내합니다. 필요한 결과는 바로 저장하세요.
 - 총 용량은 **저장소에 보관 중인 결과 파일 바이트의 합계**입니다. 메타데이터·경고, 변환 중 데이터, 스냅샷 복사·진행 중 다운로드의 메모리는 포함하지 않습니다. 따라서 전체 JVM 메모리나 동시 변환·다운로드 수의 상한이 아니며 메모리 부족 복구를 보장하지 않습니다. 디스크 결과 저장을 도입하지 않았으므로 별도의 결과 파일 쓰기 실패·고아 파일 정리는 없습니다.
 
 ## 이미지와 한글 폰트
@@ -698,7 +711,7 @@ PDF 선택 시 상태 확인 중·조회 실패·한글 글꼴 없음·샘플 �
 
 - DOCX의 미지원 편집 구조·병합 레이아웃·페이지 배치와 북마크 대상까지 역변환하지는 않습니다. 생성한 링크·북마크의 실제 Word/LibreOffice 동작은 별도 수동 확인이 필요합니다.
 - HTML 미리보기는 최종 페이지 배치·출력 설정을 재현하지 않습니다. 최종 결과는 내려받은 PDF/DOCX로 확인하세요.
-- 결과는 임시 메모리 보관이며 재시작 복구·디스크 저장·전체 변환/다운로드 메모리와 동시 실행 수 제한은 제공하지 않습니다.
+- 결과는 임시 메모리 보관이며 재시작 복구·디스크 저장·전체 렌더링 메모리·작업 시간·다운로드 연결 수 제한은 제공하지 않습니다. 동시 변환 실행 수와 입력·ZIP·결과 보관 한도는 적용합니다.
 - PDF 글꼴 검사는 설정 후보·기본 한글 샘플 범위입니다. 모든 글리프·사용자가 선택한 글꼴·서체 조합과 최종 표시를 인증하지 않습니다.
 
 향후 개발 과제는 [README.md](README.md#현재-제한과-향후-개발-과제)를 참고하세요.

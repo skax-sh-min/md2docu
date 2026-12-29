@@ -14,10 +14,9 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.time.Duration;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
@@ -33,6 +32,22 @@ public class ImageResolver {
     public record LocalImagePaths(Path root, Path documentDir) {}
     public record ResolvedImage(byte[] bytes, String mimeType, int pictureType, int width, int height) {}
     private record SourceImage(byte[] bytes, String declaredMime) {}
+    record RemoteImage(byte[] bytes, String contentType) {}
+
+    @FunctionalInterface
+    interface RemoteImageDownloader {
+        RemoteImage download(String url, int timeout, long maxBytes) throws IOException;
+    }
+
+    private final RemoteImageDownloader remoteDownloader;
+
+    public ImageResolver() {
+        this(ImageResolver::downloadPinned);
+    }
+
+    ImageResolver(RemoteImageDownloader remoteDownloader) {
+        this.remoteDownloader = remoteDownloader;
+    }
 
     public String resolveToBase64DataUri(String src, LocalImagePaths paths, List<ConvertWarning> warnings, int timeout) {
         ResolvedImage image = resolveImage(src, paths, warnings, timeout, true);
@@ -234,42 +249,27 @@ public class ImageResolver {
     }
 
     private SourceImage fetchRemote(String url, List<ConvertWarning> warnings, int timeout) {
-        HttpURLConnection conn = null;
         try {
-            validateRemoteUrl(url);
-            conn = (HttpURLConnection) URI.create(url).toURL().openConnection();
-            conn.setInstanceFollowRedirects(false);
-            conn.setConnectTimeout(timeout);
-            conn.setReadTimeout(timeout);
-            conn.setRequestProperty("User-Agent", "md2docu/1.0");
-            if (conn.getResponseCode() == 200) {
-                if (conn.getContentLengthLong() > MAX_IMAGE_BYTES) {
-                    warnings.add(ConvertWarning.imageTooLarge(url));
-                    return null;
-                }
-                try (InputStream is = conn.getInputStream()) {
-                    byte[] data = readBounded(is, url, warnings);
-                    String mime = conn.getContentType();
-                    if (mime != null) mime = mime.split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
-                    return data == null ? null : new SourceImage(data, mime);
-                }
+            RemoteImage image = remoteDownloader.download(url, timeout, MAX_IMAGE_BYTES);
+            if (image.bytes().length == 0) {
+                warnings.add(ConvertWarning.imageInvalidData(url));
+                return null;
             }
-            warnings.add(ConvertWarning.imageFetchFailed(url));
+            return new SourceImage(image.bytes(), image.contentType());
+        } catch (PinnedRemoteFetch.BodyTooLargeException e) {
+            warnings.add(ConvertWarning.imageTooLarge(url));
             return null;
         } catch (IOException | IllegalArgumentException e) {
             warnings.add(ConvertWarning.imageFetchFailed(url));
             return null;
-        } finally {
-            if (conn != null) conn.disconnect();
         }
     }
 
-    private void validateRemoteUrl(String url) throws IOException {
-        InetAddress addr = InetAddress.getByName(URI.create(url).getHost());
-        if (addr.isLoopbackAddress() || addr.isSiteLocalAddress()
-                || addr.isLinkLocalAddress() || addr.isAnyLocalAddress()) {
-            throw new IOException("내부 네트워크 주소로의 요청은 허용되지 않습니다: " + url);
-        }
+    private static RemoteImage downloadPinned(String url, int timeout, long maxBytes) throws IOException {
+        var target = PinnedRemoteFetch.resolvePublic(URI.create(url));
+        var response = PinnedRemoteFetch.fetch(target, Duration.ofMillis(timeout), maxBytes);
+        if (response.status() != 200) throw new IOException("원격 이미지 다운로드 실패: HTTP " + response.status());
+        return new RemoteImage(response.body(), response.contentType());
     }
 
 }

@@ -6,6 +6,7 @@ import com.md2docu.model.ConvertResult;
 import com.md2docu.model.ConvertWarning;
 import com.md2docu.util.ZipExtractor;
 import com.md2docu.util.ImageResolver.LocalImagePaths;
+import com.md2docu.util.PinnedRemoteFetch;
 import org.jsoup.Jsoup;
 import org.jsoup.safety.Safelist;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,9 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.net.InetAddress;
 import java.net.URI;
-import java.net.UnknownHostException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -33,7 +32,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -44,10 +43,6 @@ import static com.md2docu.util.MarkdownText.escapeText;
 @Service
 public class ConvertService implements StopGuard {
 
-    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(15))
-        .followRedirects(HttpClient.Redirect.NEVER)
-        .build();
     private static final long MAX_DOWNLOAD_BYTES = 10L * 1024 * 1024;
     private static final Duration DOWNLOAD_TIMEOUT = Duration.ofSeconds(15);
 
@@ -56,28 +51,55 @@ public class ConvertService implements StopGuard {
     private final DocxConverter docxConverter;
     private final DocxToMarkdownConverter docxToMarkdownConverter;
     private final ZipExtractor zipExtractor;
-    private final HttpClient httpClient;
+    private final RemoteDownloader remoteDownloader;
     private final ConversionResultStore resultStore;
     private final AtomicInteger activeConversions = new AtomicInteger();
+    private final Semaphore conversionSlots;
 
     @Autowired
     public ConvertService(MarkdownService markdownService, PdfConverter pdfConverter,
                           DocxConverter docxConverter, DocxToMarkdownConverter docxToMarkdownConverter,
-                          ZipExtractor zipExtractor, ConversionResultStore resultStore) {
+                          ZipExtractor zipExtractor, ConversionResultStore resultStore,
+                          @org.springframework.beans.factory.annotation.Value("${app.convert.max-concurrent:2}") int maxConcurrent) {
         this(markdownService, pdfConverter, docxConverter, docxToMarkdownConverter,
-            zipExtractor, resultStore, HTTP_CLIENT);
+            zipExtractor, resultStore, ConvertService::downloadPinned, maxConcurrent);
+    }
+
+    ConvertService(MarkdownService markdownService, PdfConverter pdfConverter,
+                   DocxConverter docxConverter, DocxToMarkdownConverter docxToMarkdownConverter,
+                   ZipExtractor zipExtractor, ConversionResultStore resultStore) {
+        this(markdownService, pdfConverter, docxConverter, docxToMarkdownConverter,
+            zipExtractor, resultStore, ConvertService::downloadPinned, 2);
     }
 
     ConvertService(MarkdownService markdownService, PdfConverter pdfConverter,
                    DocxConverter docxConverter, DocxToMarkdownConverter docxToMarkdownConverter,
                    ZipExtractor zipExtractor, ConversionResultStore resultStore, HttpClient httpClient) {
+        this(markdownService, pdfConverter, docxConverter, docxToMarkdownConverter,
+            zipExtractor, resultStore, new HttpClientDownloader(httpClient), 2);
+    }
+
+    ConvertService(MarkdownService markdownService, PdfConverter pdfConverter,
+                   DocxConverter docxConverter, DocxToMarkdownConverter docxToMarkdownConverter,
+                   ZipExtractor zipExtractor, ConversionResultStore resultStore, HttpClient httpClient,
+                   int maxConcurrent) {
+        this(markdownService, pdfConverter, docxConverter, docxToMarkdownConverter,
+            zipExtractor, resultStore, new HttpClientDownloader(httpClient), maxConcurrent);
+    }
+
+    private ConvertService(MarkdownService markdownService, PdfConverter pdfConverter,
+                           DocxConverter docxConverter, DocxToMarkdownConverter docxToMarkdownConverter,
+                           ZipExtractor zipExtractor, ConversionResultStore resultStore, RemoteDownloader remoteDownloader,
+                           int maxConcurrent) {
+        if (maxConcurrent <= 0) throw new IllegalArgumentException("app.convert.max-concurrent must be positive");
         this.markdownService = markdownService;
         this.pdfConverter = pdfConverter;
         this.docxConverter = docxConverter;
         this.docxToMarkdownConverter = docxToMarkdownConverter;
         this.zipExtractor = zipExtractor;
-        this.httpClient = httpClient;
+        this.remoteDownloader = remoteDownloader;
         this.resultStore = resultStore;
+        this.conversionSlots = new Semaphore(maxConcurrent);
     }
 
     // ── 파일 업로드 변환 ──────────────────────────────────────────────────────
@@ -151,16 +173,16 @@ public class ConvertService implements StopGuard {
 
     private ConvertResult doConvertUrl(String url, String format, ConvertOptions options) throws IOException {
         url = url == null ? "" : url.trim();
-        validateUrl(url);
+        PinnedRemoteFetch.Target target = validateUrl(url);
         String rawUrl = resolveRawUrl(url);
-        if (!rawUrl.equals(url)) validateUrl(rawUrl);
+        if (!rawUrl.equals(url)) target = validateUrl(rawUrl);
         String path      = URI.create(rawUrl).getPath();
         String lowerPath = path.toLowerCase(Locale.ROOT);
         if (!lowerPath.endsWith(".md") && !lowerPath.endsWith(".zip")) {
             throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
                 "지원하지 않는 파일 형식입니다. .md 또는 .zip URL만 허용합니다.");
         }
-        byte[] content = downloadFromUrl(rawUrl);
+        byte[] content = downloadFromUrl(target);
         requireNotHtml(content);
         String fname = path.substring(Math.max(path.lastIndexOf('/') + 1, 0));
         String base  = fname.isEmpty() ? "document" : baseName(fname);
@@ -177,11 +199,16 @@ public class ConvertService implements StopGuard {
     }
 
     private ConvertResult trackConversion(Conversion conversion) throws IOException {
+        if (!conversionSlots.tryAcquire()) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                "현재 변환 작업이 많습니다. 잠시 후 다시 시도해 주세요.");
+        }
         activeConversions.incrementAndGet();
         try {
             return conversion.run();
         } finally {
             activeConversions.decrementAndGet();
+            conversionSlots.release();
         }
     }
 
@@ -227,7 +254,7 @@ public class ConvertService implements StopGuard {
         }
     }
 
-    private void validateUrl(String url) {
+    private PinnedRemoteFetch.Target validateUrl(String url) {
         if (url == null || url.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "URL을 입력해 주세요.");
         String lower = url.toLowerCase(Locale.ROOT);
         if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
@@ -240,100 +267,96 @@ public class ConvertService implements StopGuard {
             if (host == null || host.isBlank() || parsed.getPort() > 65535) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "유효하지 않은 URL입니다.");
             }
-            // IPv6 brackets: [::1] → ::1
-            String bareHost = host.startsWith("[") && host.endsWith("]")
-                ? host.substring(1, host.length() - 1) : host;
-            // Fast-fail: obvious internal hostnames/IP patterns before DNS lookup
-            if (isInternalHost(bareHost.toLowerCase(Locale.ROOT))) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "내부 네트워크 주소는 허용되지 않습니다.");
-            }
-            // Resolve DNS and verify every returned address (blocks nip.io-style and IPv6 SSRF)
-            InetAddress[] addresses;
             try {
-                addresses = InetAddress.getAllByName(bareHost);
-            } catch (UnknownHostException e) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "호스트를 찾을 수 없습니다: " + bareHost, e);
-            }
-            for (InetAddress addr : addresses) {
-                if (addr.isLoopbackAddress() || addr.isSiteLocalAddress()
-                        || addr.isLinkLocalAddress() || addr.isAnyLocalAddress()
-                        || addr.isMulticastAddress()) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "내부 네트워크 주소는 허용되지 않습니다.");
-                }
-                if (addr instanceof java.net.Inet6Address && isBlockedInet6(addr.getAddress())) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "내부 네트워크 주소는 허용되지 않습니다.");
-                }
+                return PinnedRemoteFetch.resolvePublic(parsed);
+            } catch (java.net.UnknownHostException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "호스트를 찾을 수 없습니다: " + host, e);
+            } catch (IOException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "내부 네트워크 주소는 허용되지 않습니다.");
             }
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "유효하지 않은 URL입니다.", e);
         }
     }
 
-    private boolean isBlockedInet6(byte[] b) {
-        // ULA: fc00::/7 (fd00::/8 포함)
-        if ((b[0] & 0xfe) == 0xfc) return true;
-        // IPv4-mapped(::ffff:x.x.x.x) 및 IPv4-compatible(::x.x.x.x) — 내장 IPv4 주소 재검사
-        boolean tenZero = b[0]==0 && b[1]==0 && b[2]==0 && b[3]==0 &&
-                          b[4]==0 && b[5]==0 && b[6]==0 && b[7]==0 && b[8]==0 && b[9]==0;
-        if (tenZero && ((b[10]==(byte)0xff && b[11]==(byte)0xff) || (b[10]==0 && b[11]==0))) {
-            byte[] v4 = {b[12], b[13], b[14], b[15]};
-            try {
-                InetAddress a = InetAddress.getByAddress(v4);
-                return a.isLoopbackAddress() || a.isSiteLocalAddress()
-                    || a.isLinkLocalAddress() || a.isAnyLocalAddress();
-            } catch (UnknownHostException ignored) {}
-        }
-        return false;
-    }
-
-    private boolean isInternalHost(String host) {
-        return host.equals("localhost")
-            || host.equals("::1")
-            || host.matches("127\\.\\d+\\.\\d+\\.\\d+")
-            || host.matches("10\\.\\d+\\.\\d+\\.\\d+")
-            || host.matches("192\\.168\\.\\d+\\.\\d+")
-            || host.matches("169\\.254\\.\\d+\\.\\d+")
-            || host.matches("172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+");
-    }
-
     private byte[] downloadFromUrl(String url) throws IOException {
-        HttpRequest request = HttpRequest.newBuilder()
-            .uri(URI.create(url))
-            .timeout(DOWNLOAD_TIMEOUT)
-            .GET()
-            .build();
-        CompletableFuture<HttpResponse<byte[]>> download = httpClient.sendAsync(request, info -> {
-            int status = info.statusCode();
-            ResponseStatusException failure = null;
-            if (status >= 300 && status < 400) {
-                failure = new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-                    "URL이 리다이렉트됩니다 (HTTP " + status + "). "
-                    + "GitHub/GitLab 파일 링크를 사용하거나 Raw URL을 직접 입력해 주세요.");
-            } else if (status < 200 || status >= 300) {
-                failure = new ResponseStatusException(HttpStatus.BAD_GATEWAY, "다운로드 실패: HTTP " + status);
-            }
-            return new DownloadBodySubscriber(failure);
-        });
+        return downloadFromUrl(PinnedRemoteFetch.localTarget(URI.create(url)));
+    }
+
+    private byte[] downloadFromUrl(PinnedRemoteFetch.Target target) throws IOException {
         try {
-            return download.get(DOWNLOAD_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS).body();
-        } catch (TimeoutException e) {
-            download.cancel(true);
-            throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "URL 다운로드 시간이 초과되었습니다 (15초).", e);
-        } catch (ExecutionException e) {
-            Throwable cause = e.getCause();
-            if (cause instanceof ResponseStatusException response) throw response;
-            if (cause instanceof java.net.http.HttpTimeoutException) {
-                throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "URL 다운로드 시간이 초과되었습니다 (15초).", cause);
+            PinnedRemoteFetch.Response response = remoteDownloader.download(target);
+            if (response.status() >= 300 && response.status() < 400) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "URL이 리다이렉트됩니다 (HTTP " + response.status() + "). "
+                    + "GitHub/GitLab 파일 링크를 사용하거나 Raw URL을 직접 입력해 주세요.");
             }
-            if (cause instanceof IOException) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "URL 다운로드 중 통신 오류가 발생했습니다.", cause);
+            if (response.status() < 200 || response.status() >= 300) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "다운로드 실패: HTTP " + response.status());
             }
-            throw new IOException("URL 다운로드 중 오류가 발생했습니다.", cause);
-        } catch (InterruptedException e) {
-            download.cancel(true);
-            Thread.currentThread().interrupt();
-            throw new IOException("다운로드가 중단되었습니다.", e);
+            return response.body();
+        } catch (java.net.SocketTimeoutException | PinnedRemoteFetch.TimeoutException e) {
+            throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,
+                "URL 다운로드 시간이 초과되었습니다 (15초).", e);
+        } catch (PinnedRemoteFetch.BodyTooLargeException e) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                "파일 크기가 최대 허용량(" + (MAX_DOWNLOAD_BYTES / 1024 / 1024) + "MB)을 초과했습니다.", e);
+        } catch (java.net.http.HttpTimeoutException e) {
+            throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,
+                "URL 다운로드 시간이 초과되었습니다 (15초).", e);
+        } catch (IOException e) {
+            if (Thread.currentThread().isInterrupted()) throw e;
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "URL 다운로드 중 통신 오류가 발생했습니다.", e);
         }
+    }
+
+    @FunctionalInterface
+    private interface RemoteDownloader {
+        PinnedRemoteFetch.Response download(PinnedRemoteFetch.Target target) throws IOException;
+    }
+
+    private static PinnedRemoteFetch.Response downloadPinned(PinnedRemoteFetch.Target target) throws IOException {
+        return PinnedRemoteFetch.fetch(target, DOWNLOAD_TIMEOUT, MAX_DOWNLOAD_BYTES);
+    }
+
+    private static final class HttpClientDownloader implements RemoteDownloader {
+        private final HttpClient client;
+
+        private HttpClientDownloader(HttpClient client) {
+            this.client = client;
+        }
+
+        @Override
+        public PinnedRemoteFetch.Response download(PinnedRemoteFetch.Target target) throws IOException {
+            HttpRequest request = HttpRequest.newBuilder(target.uri()).timeout(DOWNLOAD_TIMEOUT).GET().build();
+            CompletableFuture<HttpResponse<byte[]>> future = null;
+            try {
+                future = client.sendAsync(request, info -> {
+                    int status = info.statusCode();
+                    ResponseStatusException failure = status < 200 || status >= 300
+                        ? new ResponseStatusException(HttpStatus.BAD_GATEWAY, "다운로드 실패: HTTP " + status) : null;
+                    return new DownloadBodySubscriber(failure);
+                });
+                HttpResponse<byte[]> response = future.get(DOWNLOAD_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+                return new PinnedRemoteFetch.Response(200, response.body(), null);
+            } catch (java.util.concurrent.TimeoutException e) {
+                if (future != null) future.cancel(true);
+                throw new PinnedRemoteFetch.TimeoutException();
+            } catch (ExecutionException e) {
+                Throwable cause = e.getCause();
+                if (cause instanceof ResponseStatusException response) throw response;
+                if (cause instanceof java.net.http.HttpTimeoutException timeout) throw timeout;
+                if (cause instanceof IOException io) throw io;
+                throw new IOException("URL 다운로드 중 오류가 발생했습니다.", cause);
+            } catch (InterruptedException e) {
+                if (future != null) future.cancel(true);
+                Thread.currentThread().interrupt();
+                throw new IOException("다운로드가 중단되었습니다.", e);
+            }
+        }
+
     }
 
     private static final class DownloadBodySubscriber implements HttpResponse.BodySubscriber<byte[]> {
@@ -536,6 +559,10 @@ public class ConvertService implements StopGuard {
 
     public ConvertResult getResult(String jobId) {
         return resultStore.get(jobId);
+    }
+
+    public ConversionResultStore.Download getDownload(String jobId) {
+        return resultStore.download(jobId);
     }
 
     public List<ConvertWarning> getWarnings(String jobId) {

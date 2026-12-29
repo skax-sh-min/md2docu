@@ -101,11 +101,17 @@ class DependencyCompatibilityTest {
     void rendersThymeleafPageWithMatchingBootstrapAssets() throws Exception {
         mvc.perform(get("/"))
             .andExpect(status().isOk())
-            .andExpect(content().string(containsString("bootstrap@5.3.9/dist/css/bootstrap.min.css")))
-            .andExpect(content().string(containsString("bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js")))
+            .andExpect(header().string("Content-Security-Policy", containsString("frame-ancestors 'none'")))
+            .andExpect(header().string("X-Frame-Options", "DENY"))
+            .andExpect(content().string(containsString("/vendor/bootstrap/bootstrap.min.css")))
+            .andExpect(content().string(containsString("/vendor/bootstrap/bootstrap.bundle.min.js")))
             .andExpect(content().string(containsString("aria-describedby=\"preview-status preview-help\"")))
             .andExpect(content().string(containsString("id=\"preview-status\"")))
             .andExpect(content().string(containsString("입력 텍스트와 소제목 번호 옵션만 반영")));
+        mvc.perform(get("/vendor/bootstrap/bootstrap.min.css")).andExpect(status().isOk())
+            .andExpect(header().string("Content-Type", containsString("text/css")));
+        mvc.perform(get("/vendor/bootstrap/bootstrap.bundle.min.js")).andExpect(status().isOk())
+            .andExpect(header().string("Content-Type", containsString("text/javascript")));
     }
 
     @Test
@@ -783,7 +789,11 @@ class DependencyCompatibilityTest {
         doThrow(new IOException("Settings could not be saved"))
             .when(settingsService).save(any(UserSettings.class));
 
-        mvc.perform(put("/api/settings")
+        var csrfResult = mvc.perform(get("/api/settings/csrf")).andExpect(status().isOk()).andReturn();
+        String token = mapper.readTree(csrfResult.getResponse().getContentAsString()).path("token").asText();
+        mvc.perform(put("/api/settings").session((org.springframework.mock.web.MockHttpSession)
+                csrfResult.getRequest().getSession(false))
+                .header("Origin", "http://localhost").header("X-CSRF-Token", token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(new UserSettings())))
             .andExpect(status().isInternalServerError())

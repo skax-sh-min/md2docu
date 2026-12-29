@@ -1,6 +1,7 @@
 package com.md2docu.service;
 
 import com.md2docu.controller.SettingsController;
+import com.md2docu.controller.WebCsrfProtection;
 import com.md2docu.model.UserSettings;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.json.JsonMapper;
@@ -26,12 +28,14 @@ class SettingsControllerTest {
     private Path file;
     private UserSettingsService service;
     private MockMvc mvc;
+    private WebCsrfProtection csrf;
 
     @BeforeEach
     void setUp() {
         file = directory.resolve("settings.json");
         service = new UserSettingsService(mapper, file);
-        mvc = MockMvcBuilders.standaloneSetup(new SettingsController(service, new FontService())).build();
+        csrf = new WebCsrfProtection();
+        mvc = MockMvcBuilders.standaloneSetup(new SettingsController(service, new FontService(), csrf)).build();
     }
 
     @Test
@@ -48,7 +52,9 @@ class SettingsControllerTest {
             .andExpect(jsonPath("$.marginBottomMm").value(14));
         assertThat(Files.readAllBytes(file)).isEqualTo(before);
         assertThat(service.get()).isEqualTo(custom);
-        mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON)
+        var session = securedSettingsSession();
+        mvc.perform(put("/api/settings").session(session.session()).header("Origin", "http://localhost")
+                .header("X-CSRF-Token", session.token()).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(new UserSettings())))
             .andExpect(status().isOk());
         mvc.perform(get("/api/settings")).andExpect(status().isOk())
@@ -63,7 +69,9 @@ class SettingsControllerTest {
         custom.setLineHeight(2.25);
         custom.setMarginLeftMm(10);
         custom.setMarginRightMm(20);
-        mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON)
+        var session = securedSettingsSession();
+        mvc.perform(put("/api/settings").session(session.session()).header("Origin", "http://localhost")
+                .header("X-CSRF-Token", session.token()).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(custom)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.lineHeight").value(2.25));
         mvc.perform(get("/api/settings")).andExpect(status().isOk())
@@ -71,7 +79,8 @@ class SettingsControllerTest {
             .andExpect(jsonPath("$.marginLeftMm").value(10))
             .andExpect(jsonPath("$.marginRightMm").value(20));
         assertThat(new UserSettingsService(mapper, file).get()).isEqualTo(custom);
-        mvc.perform(post("/api/settings/reset")).andExpect(status().isOk())
+        mvc.perform(post("/api/settings/reset").session(session.session()).header("Origin", "http://localhost")
+                .header("X-CSRF-Token", session.token())).andExpect(status().isOk())
             .andExpect(jsonPath("$.marginTopMm").value(14));
         assertThat(new UserSettingsService(mapper, file).get()).isEqualTo(new UserSettings());
     }
@@ -87,7 +96,9 @@ class SettingsControllerTest {
         invalid.setMarginRightMm(right);
         invalid.setMarginTopMm(top);
         invalid.setMarginBottomMm(bottom);
-        mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON)
+        var session = securedSettingsSession();
+        mvc.perform(put("/api/settings").session(session.session()).header("Origin", "http://localhost")
+                .header("X-CSRF-Token", session.token()).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(invalid)))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error", containsString(paper)))
@@ -104,12 +115,33 @@ class SettingsControllerTest {
         mvc.perform(get("/api/settings")).andExpect(status().isOk())
             .andExpect(jsonPath("$.marginLeftMm").value(25));
         assertThat(Files.readString(file)).isEqualTo(legacy);
-        mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content(legacy))
+        var session = securedSettingsSession();
+        mvc.perform(put("/api/settings").session(session.session()).header("Origin", "http://localhost")
+                .header("X-CSRF-Token", session.token())
+                .contentType(MediaType.APPLICATION_JSON).content(legacy))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").exists());
         assertThat(Files.readString(file)).isEqualTo(legacy);
-        mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/settings").session(session.session()).header("Origin", "http://localhost")
+                .header("X-CSRF-Token", session.token()).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(new UserSettings())))
             .andExpect(status().isOk());
         assertThat(new UserSettingsService(mapper, file).get()).isEqualTo(new UserSettings());
     }
+
+    @Test
+    void refusesMutationsWithoutSessionTokenAndSameOrigin() throws Exception {
+        mvc.perform(post("/api/settings/reset")).andExpect(status().isForbidden());
+        var session = securedSettingsSession();
+        mvc.perform(post("/api/settings/reset").session(session.session())
+                .header("X-CSRF-Token", session.token()).header("Origin", "http://evil.example"))
+            .andExpect(status().isForbidden());
+    }
+
+    private SecuredSession securedSettingsSession() throws Exception {
+        var result = mvc.perform(get("/api/settings/csrf")).andExpect(status().isOk()).andReturn();
+        var token = mapper.readTree(result.getResponse().getContentAsString()).path("token").asText();
+        return new SecuredSession((MockHttpSession) result.getRequest().getSession(false), token);
+    }
+
+    private record SecuredSession(MockHttpSession session, String token) {}
 }

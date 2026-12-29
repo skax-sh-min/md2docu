@@ -116,6 +116,14 @@ class DocxStructureTest {
         assertThat(html.selectFirst("ol").attr("start")).isEqualTo(start == 1 ? "" : String.valueOf(start));
     }
 
+    @Test
+    void rejectsNonNumericOrderedListStartsAsBadInput() {
+        assertThatThrownBy(() -> converter.convert(
+            "<ol start='not-a-number'><li>Item</li></ol>", new ConvertOptions(), null, new ArrayList<>()))
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                exception -> assertThat(exception.getStatusCode().value()).isEqualTo(400));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"ol", "ul"})
     void keepsSeparateAdjacentListsAndNestedRestartsSeparate(String tag) throws Exception {

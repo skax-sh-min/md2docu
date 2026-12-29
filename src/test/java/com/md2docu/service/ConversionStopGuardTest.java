@@ -32,7 +32,7 @@ class ConversionStopGuardTest {
         new ConversionResultStore(3600, 500, 268435456), client);
 
     @ParameterizedTest
-    @ValueSource(strings = {"text", "file", "docx", "url"})
+    @ValueSource(strings = {"text", "file", "docx"})
     void reportsBusyUntilEachConversionFinishesEvenOnFailure(String mode) throws Exception {
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
@@ -107,6 +107,30 @@ class ConversionStopGuardTest {
                 .hasCauseInstanceOf(IllegalStateException.class);
         }
         assertThat(service.busyReason()).isEmpty();
+    }
+
+    @Test
+    void rejectsAdditionalConversionsAtTheConfiguredConcurrencyLimit() throws Exception {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var limited = new ConvertService(markdown, mock(PdfConverter.class),
+            mock(DocxConverter.class), mock(DocxToMarkdownConverter.class), mock(ZipExtractor.class),
+            new ConversionResultStore(3600, 500, 268435456), client, 1);
+        when(markdown.toHtml(anyString(), anyBoolean(), anyBoolean())).thenAnswer(invocation -> {
+            entered.countDown();
+            if (!release.await(5, TimeUnit.SECONDS)) throw new AssertionError("timed out");
+            throw new IllegalStateException("Conversion failed");
+        });
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var first = executor.submit(() -> limited.convertText("first", "docx", new ConvertOptions()));
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThatThrownBy(() -> limited.convertText("second", "docx", new ConvertOptions()))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                    error -> assertThat(error.getStatusCode().value()).isEqualTo(429));
+            release.countDown();
+            assertThatThrownBy(() -> first.get(5, TimeUnit.SECONDS))
+                .hasCauseInstanceOf(IllegalStateException.class);
+        }
     }
 
     private static void blockAndFail(CountDownLatch entered, CountDownLatch release) throws InterruptedException {

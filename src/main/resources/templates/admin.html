@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>관리자 설정 — md2docu</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"/>
+</head>
+<body class="bg-light">
+<main class="container py-4" style="max-width: 860px">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">관리자 설정</h1>
+    <a class="btn btn-outline-secondary btn-sm" href="/">메인으로</a>
+  </div>
+  <div id="admin-connection-error" class="alert alert-warning d-none" role="status"></div>
+  <div id="admin-message" class="alert alert-info d-none" role="status" aria-live="polite"></div>
+  <section class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">app-launcher 연결</h2>
+      <dl class="row mb-0">
+        <dt class="col-sm-4">연결 상태</dt><dd class="col-sm-8" id="admin-connection">확인 중</dd>
+        <dt class="col-sm-4">런처 주소</dt><dd class="col-sm-8" id="admin-launcher-url">-</dd>
+        <dt class="col-sm-4">앱 ID</dt><dd class="col-sm-8" id="admin-app-id">-</dd>
+        <dt class="col-sm-4">앱 API</dt><dd class="col-sm-8" id="admin-api-mode">-</dd>
+      </dl>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-body">
+      <h2 class="h5">md2docu 업데이트 및 재시작</h2>
+      <p class="small text-muted">버튼은 런처가 해당 작업을 허용할 때 사용할 수 있습니다.
+        중지·재시작은 진행 중인 변환이 끝날 때까지 대기하며, 종료 후 메모리에 보관된 변환 결과가 사라집니다.</p>
+      <p class="small text-muted" id="admin-api-hint" aria-live="polite"></p>
+      <dl class="row">
+        <dt class="col-sm-4">업데이트 소스</dt><dd class="col-sm-8" id="admin-source">-</dd>
+        <dt class="col-sm-4">현재 버전</dt><dd class="col-sm-8" id="admin-current">-</dd>
+        <dt class="col-sm-4">최신 버전</dt><dd class="col-sm-8" id="admin-latest">-</dd>
+        <dt class="col-sm-4">마지막 확인</dt><dd class="col-sm-8" id="admin-checked">-</dd>
+        <dt class="col-sm-4">확인 오류</dt><dd class="col-sm-8" id="admin-check-error">-</dd>
+        <dt class="col-sm-4">진행 상태</dt><dd class="col-sm-8" id="admin-job">-</dd>
+        <dt class="col-sm-4">마지막 결과</dt><dd class="col-sm-8" id="admin-result">-</dd>
+        <dt class="col-sm-4">재시작 진행</dt><dd class="col-sm-8" id="admin-lifecycle">-</dd>
+        <dt class="col-sm-4">최근 재시작 결과</dt><dd class="col-sm-8" id="admin-lifecycle-result">-</dd>
+        <dt class="col-sm-4">릴리즈 노트</dt><dd class="col-sm-8" id="admin-notes" style="white-space: pre-wrap">-</dd>
+      </dl>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-primary btn-sm" id="admin-check" disabled>업데이트 확인</button>
+        <button type="button" class="btn btn-primary btn-sm" id="admin-apply" disabled>업데이트 적용</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="admin-cancel" disabled>업데이트 대기 취소</button>
+        <button type="button" class="btn btn-outline-danger btn-sm" id="admin-restart" disabled>md2docu 재시작</button>
+        <button type="button" class="btn btn-outline-warning btn-sm" id="admin-cancel-restart" disabled>재시작 대기 취소</button>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+  const adminButtons = ['check', 'apply', 'cancel', 'restart', 'cancel-restart'].map(name => document.getElementById('admin-' + name));
+  let adminStatus = null;
+  let adminBusy = false;
+  let adminRevision = 0;
+
+  function adminText(id, value) {
+    document.getElementById('admin-' + id).textContent = value == null || value === '' ? '-' : String(value);
+  }
+
+  function adminRender() {
+    const available = adminStatus && adminStatus.available;
+    const update = available ? adminStatus.update : null;
+    const error = document.getElementById('admin-connection-error');
+    error.classList.toggle('d-none', Boolean(available));
+    error.textContent = available ? '' : '런처 연결을 확인할 수 없습니다. 연결이 복구되면 다시 표시됩니다.';
+    const connection = adminStatus?.mode === 'UNMANAGED' ? '등록됨 (현재 연결 상태 미확인)'
+      : adminStatus?.connection === 'CONNECTED' ? '연결됨'
+      : adminStatus?.connection === 'MANAGED' ? '런처에서 실행됨' : adminStatus?.connection;
+    adminText('connection', available ? connection : '연결되지 않음');
+    adminText('launcher-url', available ? adminStatus.launcherUrl : null);
+    adminText('app-id', available ? adminStatus.appId : null);
+    adminText('api-mode', available ? (adminStatus.mode === 'OK' ? '사용 가능'
+      : adminStatus.mode === 'UNMANAGED' ? '사용 불가' : adminStatus.mode) : null);
+    const disabled = update ? [
+      !update.canCheck && '업데이트 확인',
+      !update.canApply && '업데이트 적용',
+      !update.canRestart && '재시작'
+    ].filter(Boolean) : [];
+    document.getElementById('admin-api-hint').textContent = !available ? ''
+      : adminStatus.mode === 'UNMANAGED' ? '앱용 API를 사용할 수 없어 작업 버튼이 비활성화되었습니다. 런처 설정을 확인하세요.'
+      : !update ? '업데이트 상태를 가져오지 못했습니다.'
+      : (disabled.length ? disabled.join(', ') + ' 기능은 런처 설정 또는 업데이트 소스를 확인하세요. ' : '')
+        + '적용은 새 버전이 있을 때, 대기 취소는 정지 대기 중일 때 가능합니다.';
+    adminText('source', update?.source);
+    adminText('current', update?.current);
+    adminText('latest', update?.latest);
+    adminText('checked', update?.checkedAt);
+    adminText('check-error', update?.checkError);
+    adminText('job', update?.job ? [update.job.stage, update.job.waitReason].filter(Boolean).join(' — ') : null);
+    adminText('result', update?.lastResult ? JSON.stringify(update.lastResult) : null);
+    const lifecycle = update?.lifecycleOperation;
+    adminText('lifecycle', lifecycle
+      ? [lifecycle.operation, lifecycle.stage, lifecycle.waitReason, lifecycle.waitDeadline].filter(Boolean).join(' — ')
+      : null);
+    adminText('lifecycle-result', update?.lastLifecycleResult ? JSON.stringify(update.lastLifecycleResult) : null);
+    adminText('notes', update?.notes);
+    adminButtons[0].disabled = adminBusy || !update?.canCheck;
+    adminButtons[1].disabled = adminBusy || !update?.canApply || !update?.available || !update?.latest;
+    adminButtons[2].disabled = adminBusy || !update?.canApply || update?.job?.stage !== 'waiting-stop';
+    adminButtons[3].disabled = adminBusy || !update?.canRestart;
+    adminButtons[4].disabled = adminBusy || !update?.canRestart || lifecycle?.operation !== 'restart'
+      || lifecycle?.stage !== 'waiting-stop';
+  }
+
+  async function adminRefresh() {
+    if (adminBusy) return;
+    const revision = ++adminRevision;
+    try {
+      const response = await fetch('/api/admin/launcher?live=true', { cache: 'no-store' });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const status = await response.json();
+      if (revision !== adminRevision) return;
+      adminStatus = status;
+    } catch (e) {
+      if (revision !== adminRevision) return;
+      adminStatus = null;
+    }
+    adminRender();
+  }
+
+  async function adminAction(action) {
+    if (adminBusy || !adminStatus?.available || !adminStatus.csrfToken) return;
+    if (action === 'restart' && !confirm('md2docu를 재시작합니다. 진행 중인 변환이 끝날 때까지 기다리며, 재시작 후 보관된 결과가 사라집니다. 계속하시겠습니까?')) return;
+    if (action === 'apply' && !confirm('md2docu 업데이트를 적용하시겠습니까? 앱이 종료되고 다시 시작될 수 있습니다.')) return;
+    const token = adminStatus.csrfToken;
+    const version = adminStatus.update?.latest;
+    adminBusy = true;
+    ++adminRevision;
+    adminRender();
+    const message = document.getElementById('admin-message');
+    message.textContent = '요청 처리 중입니다.';
+    message.classList.remove('d-none');
+    try {
+      const response = await fetch('/api/admin/launcher/' + action, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+        body: JSON.stringify(action === 'apply' ? { version } : {})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'HTTP ' + response.status);
+      message.textContent = data.message;
+    } catch (e) {
+      message.textContent = '요청 실패: ' + e.message;
+    } finally {
+      adminBusy = false;
+      await adminRefresh();
+    }
+  }
+
+  for (const button of adminButtons) {
+    button.addEventListener('click', () => adminAction(button.id.substring('admin-'.length)));
+  }
+  adminRefresh();
+  setInterval(adminRefresh, 5000);
+</script>
+</body>
+</html>

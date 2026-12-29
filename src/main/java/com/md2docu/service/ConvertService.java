@@ -1,5 +1,6 @@
 package com.md2docu.service;
 
+import com.applauncher.client.StopGuard;
 import com.md2docu.model.ConvertOptions;
 import com.md2docu.model.ConvertResult;
 import com.md2docu.model.ConvertWarning;
@@ -33,6 +34,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import java.nio.file.Path;
@@ -40,7 +42,7 @@ import java.nio.file.Path;
 import static com.md2docu.util.MarkdownText.escapeText;
 
 @Service
-public class ConvertService {
+public class ConvertService implements StopGuard {
 
     private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(15))
@@ -56,6 +58,7 @@ public class ConvertService {
     private final ZipExtractor zipExtractor;
     private final HttpClient httpClient;
     private final ConversionResultStore resultStore;
+    private final AtomicInteger activeConversions = new AtomicInteger();
 
     @Autowired
     public ConvertService(MarkdownService markdownService, PdfConverter pdfConverter,
@@ -80,6 +83,10 @@ public class ConvertService {
     // ── 파일 업로드 변환 ──────────────────────────────────────────────────────
 
     public ConvertResult convertFile(MultipartFile file, String format, ConvertOptions options) throws IOException {
+        return trackConversion(() -> doConvertFile(file, format, options));
+    }
+
+    private ConvertResult doConvertFile(MultipartFile file, String format, ConvertOptions options) throws IOException {
         String name = uploadName(file, ".md", ".zip");
         byte[] bytes = file.getBytes();
 
@@ -93,12 +100,16 @@ public class ConvertService {
     // ── 텍스트 직접 변환 ──────────────────────────────────────────────────────
 
     public ConvertResult convertText(String markdown, String format, ConvertOptions options) throws IOException {
-        return convertMarkdown(markdown, format, options, null, "document");
+        return trackConversion(() -> convertMarkdown(markdown, format, options, null, "document"));
     }
 
     // ── DOCX → Markdown 변환 ─────────────────────────────────────────────────
 
     public ConvertResult convertDocxToMd(MultipartFile file, boolean splitByChapter) throws IOException {
+        return trackConversion(() -> doConvertDocxToMd(file, splitByChapter));
+    }
+
+    private ConvertResult doConvertDocxToMd(MultipartFile file, boolean splitByChapter) throws IOException {
         String name = uploadName(file, ".docx");
         List<ConvertWarning> warnings = new ArrayList<>();
         DocxToMarkdownConverter.Output output = docxToMarkdownConverter.convert(file.getBytes(), warnings);
@@ -135,6 +146,10 @@ public class ConvertService {
     // ── URL 변환 ──────────────────────────────────────────────────────────────
 
     public ConvertResult convertUrl(String url, String format, ConvertOptions options) throws IOException {
+        return trackConversion(() -> doConvertUrl(url, format, options));
+    }
+
+    private ConvertResult doConvertUrl(String url, String format, ConvertOptions options) throws IOException {
         url = url == null ? "" : url.trim();
         validateUrl(url);
         String rawUrl = resolveRawUrl(url);
@@ -154,6 +169,25 @@ public class ConvertService {
         }
         String markdown = decodeMarkdown(content);
         return convertMarkdown(markdown, format, options, null, base, rawUrl);
+    }
+
+    @Override
+    public Optional<String> busyReason() {
+        return activeConversions.get() > 0 ? Optional.of("문서 변환 중") : Optional.empty();
+    }
+
+    private ConvertResult trackConversion(Conversion conversion) throws IOException {
+        activeConversions.incrementAndGet();
+        try {
+            return conversion.run();
+        } finally {
+            activeConversions.decrementAndGet();
+        }
+    }
+
+    @FunctionalInterface
+    private interface Conversion {
+        ConvertResult run() throws IOException;
     }
 
     private String resolveRawUrl(String url) {

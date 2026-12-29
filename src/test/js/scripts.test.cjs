@@ -14,7 +14,7 @@ function fixture(t) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.mkdirSync(path.join(dir, 'scripts'));
   fs.mkdirSync(path.join(dir, 'bin'));
-  for (const name of ['release.sh', 'run_by_jar.sh']) {
+  for (const name of ['release.sh', 'run_by_jar.sh', 'run_by_jar.cmd', 'run_sh.cmd']) {
     fs.copyFileSync(path.join(root, 'scripts', name), path.join(dir, 'scripts', name));
   }
   const pom = '<project>\r\n<artifactId>md2docu</artifactId>\r\n<version>1.2.3-SNAPSHOT</version>\r\n</project>\r\n';
@@ -25,9 +25,7 @@ function fixture(t) {
     fs.writeFileSync(file, `#!/bin/sh\nset -eu\n${body}\n`);
     fs.chmodSync(file, 0o755);
   };
-  mock('mvn', 'echo "installed mvn must not be used" >&2; exit 9');
-  fs.writeFileSync(path.join(dir, 'mvnw'), `#!/bin/sh
-    set -eu
+  const fakeMaven = `
     [ "\${FAIL_WRAPPER:-0}" != 1 ] || exit 8
     if [ "$1" = -version ]; then echo 'Java version: 21'; exit 0; fi
     echo "$*" >> calls
@@ -36,7 +34,9 @@ function fixture(t) {
     mkdir -p target/maven-archiver
     printf 'version=%s\\n' "$version" > target/maven-archiver/pom.properties
     printf 'jar' > "target/md2docu-$version.jar"
-  `);
+  `;
+  mock('mvn', `[ "\${MOCK_MVN_ALLOWED:-0}" = 1 ] || { echo "unexpected mvn" >&2; exit 9; }\n${fakeMaven}`);
+  fs.writeFileSync(path.join(dir, 'mvnw'), `#!/bin/sh\nset -eu\n${fakeMaven}`);
   mock('node', 'echo "node $*" >> calls');
   mock('gh', 'printf "gh" >> calls; printf " <%s>" "$@" >> calls; printf "\\n" >> calls');
   mock('unzip', `
@@ -50,7 +50,9 @@ function fixture(t) {
   const run = (script, args = [], env = {}, input = '') => spawnSync(bash, [
     '-c', 'cd "$1"; PATH="$PWD/bin:$PATH"; export PATH; shift; exec sh "$@"',
     'test', dir.replaceAll('\\', '/'), `scripts/${script}`, ...args
-  ], { encoding: 'utf8', env: { ...process.env, ...env }, input });
+  ], { encoding: 'utf8', env: {
+    ...process.env, MOCK_MVN_ALLOWED: script === 'run_by_jar.sh' ? '1' : '0', ...env
+  }, input });
   return { dir, pom, run };
 }
 
@@ -74,17 +76,12 @@ test('failed build restores the original POM and creates no release', t => {
   assert.equal(fs.existsSync(path.join(f.dir, 'target', 'release')), false);
 });
 
-test('scripts report a missing wrapper before building', t => {
+test('release reports a missing wrapper before building', t => {
   const f = fixture(t);
   fs.unlinkSync(path.join(f.dir, 'mvnw'));
-  for (const [script, args] of [
-    ['release.sh', ['--build-only']],
-    ['run_by_jar.sh', ['--build']]
-  ]) {
-    const result = f.run(script, args);
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /Maven Wrapper not found/);
-  }
+  const result = f.run('release.sh', ['--build-only']);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Maven Wrapper not found/);
   assert.equal(fs.readFileSync(path.join(f.dir, 'pom.xml'), 'utf8'), f.pom);
 });
 
@@ -174,7 +171,7 @@ test('run script reports a missing build and rejects unknown options', t => {
   assert.notEqual(f.run('run_by_jar.sh', ['--unknown']).status, 0);
 });
 
-test('run script uses the wrapper for a build and does not launch after a failed build', t => {
+test('run script uses Maven for a build and does not launch after a failed build', t => {
   const f = fixture(t);
   const failed = f.run('run_by_jar.sh', ['--build'], { FAIL_BUILD: '1' });
   assert.notEqual(failed.status, 0);
@@ -184,6 +181,51 @@ test('run script uses the wrapper for a build and does not launch after a failed
   assert.equal(fs.readFileSync(path.join(f.dir, 'calls'), 'utf8'), 'package\npackage\n');
 });
 
+test('run script skips test execution only when requested with a build', t => {
+  const cases = [
+    [['-b', '-st'], 'package -DskipTests'],
+    [['--build', '--skip-test'], 'package -DskipTests'],
+    [['-cb', '-st'], 'clean package -DskipTests'],
+    [['--skip-test', '--clean-build'], 'clean package -DskipTests']
+  ];
+  for (const [args, expected] of cases) {
+    const f = fixture(t);
+    const result = f.run('run_by_jar.sh', [...args, '--', '--skip-test', 'value with spaces']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(fs.readFileSync(path.join(f.dir, 'calls'), 'utf8'), `${expected}\n`);
+    assert.equal(fs.readFileSync(path.join(f.dir, 'java-args'), 'utf8'),
+      '-jar\ntarget/md2docu-1.2.3-SNAPSHOT.jar\n--skip-test\nvalue with spaces\n');
+  }
+});
+
+test('run script rejects skip-test without a build and conflicting build options', t => {
+  const f = fixture(t);
+  for (const args of [['-st'], ['--skip-test', '--', '--server.port=9090'], ['-b', '-cb']]) {
+    const result = f.run('run_by_jar.sh', args);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /requires a build option|only one build option/);
+  }
+  assert.equal(fs.existsSync(path.join(f.dir, 'calls')), false);
+  assert.equal(fs.existsSync(path.join(f.dir, 'java-args')), false);
+});
+
+test('run script Windows wrapper forwards skip-test and application arguments', { skip: process.platform !== 'win32' }, t => {
+  const f = fixture(t);
+  const script = path.join(f.dir, 'scripts', 'run_by_jar.cmd');
+  const result = spawnSync(process.env.ComSpec, ['/d', '/s', '/c',
+    `""${script}" -cb --skip-test -- --server.port=9090"`], {
+    cwd: f.dir,
+    encoding: 'utf8',
+    windowsVerbatimArguments: true,
+    env: { ...process.env, SCRIPT_BASH: bash, MOCK_MVN_ALLOWED: '1',
+      PATH: `${path.join(f.dir, 'bin')};${process.env.PATH}` }
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(fs.readFileSync(path.join(f.dir, 'calls'), 'utf8'), 'clean package -DskipTests\n');
+  assert.equal(fs.readFileSync(path.join(f.dir, 'java-args'), 'utf8'),
+    '-jar\ntarget/md2docu-1.2.3-SNAPSHOT.jar\n--server.port=9090\n');
+});
+
 test('run script help explains port configuration and precedence', t => {
   const f = fixture(t);
   const result = f.run('run_by_jar.sh', ['--help']);
@@ -191,4 +233,5 @@ test('run script help explains port configuration and precedence', t => {
   assert.match(result.stdout, /SERVER_PORT/);
   assert.match(result.stdout, /-- --server\.port=9090/);
   assert.match(result.stdout, /--server\.port argument takes precedence over SERVER_PORT/);
+  assert.match(result.stdout, /-st\|--skip-test/);
 });

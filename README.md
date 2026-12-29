@@ -52,11 +52,18 @@ java -version
 소스 배포 및 CI 빌드에도 두 파일이 모두 필요합니다. POM 좌표는
 `com.applauncher:app-launcher-integration:0.3.0`입니다.
 
-**Bash / PowerShell 공통**
+**Bash (Linux/macOS)**
 
 ```bash
 # Java 전체 테스트와 실행 가능한 JAR 생성
 ./mvnw clean verify
+```
+
+**Windows PowerShell / 명령 프롬프트**
+
+```powershell
+# Java 전체 테스트와 실행 가능한 JAR 생성
+.\mvnw.cmd clean verify
 ```
 
 결과는 `target/md2docu-<version>.jar`이며, JAR 이름은 [pom.xml](pom.xml)의 프로젝트 버전을 따릅니다. Spring Boot 재패키징 결과인 `.jar`를 사용하고 `.jar.original`을 배포하지 마세요.

@@ -2,7 +2,10 @@ package com.md2docu;
 
 import com.applauncher.spring.LauncherShutdown;
 import com.md2docu.model.ConvertOptions;
+import com.md2docu.model.UserSettings;
 import com.md2docu.service.ConvertService;
+import com.md2docu.service.UserSettingsService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -12,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -34,6 +38,14 @@ class LauncherEndpointsTest {
 
     @MockitoBean
     private LauncherShutdown shutdown;
+
+    @MockitoBean
+    private UserSettingsService settingsService;
+
+    @BeforeEach
+    void useDefaultSettings() {
+        when(settingsService.get()).thenReturn(new UserSettings());
+    }
 
     @Test
     void healthAndStopCheckUseAutoConfiguredEndpoints() throws Exception {

@@ -1,12 +1,17 @@
 package com.md2docu;
 
+import com.md2docu.model.UserSettings;
+import com.md2docu.service.UserSettingsService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -21,6 +26,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LauncherUnmanagedTest {
     @Autowired
     private MockMvc mvc;
+
+    @MockitoBean
+    private UserSettingsService settingsService;
+
+    @BeforeEach
+    void useDefaultSettings() {
+        when(settingsService.get()).thenReturn(new UserSettings());
+    }
 
     @Test
     void conversionWorksWithoutLauncherAndShutdownRemainsUnavailable() throws Exception {

@@ -29,7 +29,7 @@
     <div class="card-body">
       <h2 class="h5">md2docu 업데이트 및 재시작</h2>
       <p class="small text-muted">버튼은 런처가 해당 작업을 허용할 때 사용할 수 있습니다.
-        재시작은 진행 중인 변환의 정지 확인을 건너뛰며, 메모리에 보관된 변환 결과가 사라집니다.</p>
+        중지·재시작은 진행 중인 변환이 끝날 때까지 대기하며, 종료 후 메모리에 보관된 변환 결과가 사라집니다.</p>
       <p class="small text-muted" id="admin-api-hint" aria-live="polite"></p>
       <dl class="row">
         <dt class="col-sm-4">업데이트 소스</dt><dd class="col-sm-8" id="admin-source">-</dd>
@@ -39,6 +39,8 @@
         <dt class="col-sm-4">확인 오류</dt><dd class="col-sm-8" id="admin-check-error">-</dd>
         <dt class="col-sm-4">진행 상태</dt><dd class="col-sm-8" id="admin-job">-</dd>
         <dt class="col-sm-4">마지막 결과</dt><dd class="col-sm-8" id="admin-result">-</dd>
+        <dt class="col-sm-4">재시작 진행</dt><dd class="col-sm-8" id="admin-lifecycle">-</dd>
+        <dt class="col-sm-4">최근 재시작 결과</dt><dd class="col-sm-8" id="admin-lifecycle-result">-</dd>
         <dt class="col-sm-4">릴리즈 노트</dt><dd class="col-sm-8" id="admin-notes" style="white-space: pre-wrap">-</dd>
       </dl>
       <div class="d-flex flex-wrap gap-2">
@@ -46,12 +48,13 @@
         <button type="button" class="btn btn-primary btn-sm" id="admin-apply" disabled>업데이트 적용</button>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="admin-cancel" disabled>업데이트 대기 취소</button>
         <button type="button" class="btn btn-outline-danger btn-sm" id="admin-restart" disabled>md2docu 재시작</button>
+        <button type="button" class="btn btn-outline-warning btn-sm" id="admin-cancel-restart" disabled>재시작 대기 취소</button>
       </div>
     </div>
   </section>
 </main>
 <script>
-  const adminButtons = ['check', 'apply', 'cancel', 'restart'].map(name => document.getElementById('admin-' + name));
+  const adminButtons = ['check', 'apply', 'cancel', 'restart', 'cancel-restart'].map(name => document.getElementById('admin-' + name));
   let adminStatus = null;
   let adminBusy = false;
   let adminRevision = 0;
@@ -91,11 +94,18 @@
     adminText('check-error', update?.checkError);
     adminText('job', update?.job ? [update.job.stage, update.job.waitReason].filter(Boolean).join(' — ') : null);
     adminText('result', update?.lastResult ? JSON.stringify(update.lastResult) : null);
+    const lifecycle = update?.lifecycleOperation;
+    adminText('lifecycle', lifecycle
+      ? [lifecycle.operation, lifecycle.stage, lifecycle.waitReason, lifecycle.waitDeadline].filter(Boolean).join(' — ')
+      : null);
+    adminText('lifecycle-result', update?.lastLifecycleResult ? JSON.stringify(update.lastLifecycleResult) : null);
     adminText('notes', update?.notes);
     adminButtons[0].disabled = adminBusy || !update?.canCheck;
     adminButtons[1].disabled = adminBusy || !update?.canApply || !update?.available || !update?.latest;
     adminButtons[2].disabled = adminBusy || !update?.canApply || update?.job?.stage !== 'waiting-stop';
     adminButtons[3].disabled = adminBusy || !update?.canRestart;
+    adminButtons[4].disabled = adminBusy || !update?.canRestart || lifecycle?.operation !== 'restart'
+      || lifecycle?.stage !== 'waiting-stop';
   }
 
   async function adminRefresh() {
@@ -116,7 +126,7 @@
 
   async function adminAction(action) {
     if (adminBusy || !adminStatus?.available || !adminStatus.csrfToken) return;
-    if (action === 'restart' && !confirm('md2docu를 재시작하면 진행 중인 변환과 보관된 결과가 영향을 받을 수 있습니다. 계속하시겠습니까?')) return;
+    if (action === 'restart' && !confirm('md2docu를 재시작합니다. 진행 중인 변환이 끝날 때까지 기다리며, 재시작 후 보관된 결과가 사라집니다. 계속하시겠습니까?')) return;
     if (action === 'apply' && !confirm('md2docu 업데이트를 적용하시겠습니까? 앱이 종료되고 다시 시작될 수 있습니다.')) return;
     const token = adminStatus.csrfToken;
     const version = adminStatus.update?.latest;

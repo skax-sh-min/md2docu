@@ -127,6 +127,7 @@ class LauncherAdminControllerTest {
         var session = adminSession();
         mvc.perform(action("/check", session)).andExpect(status().isAccepted());
         mvc.perform(action("/restart", session)).andExpect(status().isAccepted());
+        mvc.perform(action("/cancel-restart", session)).andExpect(status().isConflict());
         mvc.perform(action("/apply", session).contentType(MediaType.APPLICATION_JSON).content("{\"version\":\"0.2.0\"}"))
             .andExpect(status().isAccepted());
         mvc.perform(action("/apply", session).contentType(MediaType.APPLICATION_JSON).content("{\"version\":\"0.3.0\"}"))
@@ -139,6 +140,12 @@ class LauncherAdminControllerTest {
         verify(client).restart();
         verify(client).apply("0.2.0");
         verify(client).cancel();
+        verify(client, never()).cancelLifecycle();
+        when(client.status()).thenReturn(launcherStatus("http://127.0.0.1:7070",
+            lifecycleUpdate(new LauncherClient.LifecycleOperation(
+                "restart", "waiting-stop", null, "문서 변환 중", null))));
+        mvc.perform(action("/cancel-restart", session)).andExpect(status().isAccepted());
+        verify(client).cancelLifecycle();
     }
 
     @Test
@@ -175,6 +182,11 @@ class LauncherAdminControllerTest {
     private static LauncherClient.Update update(LauncherClient.Job job) {
         return new LauncherClient.Update("github", "0.1.0", "0.2.0", true, "notes", null,
             null, job, Map.of(), true, true, true);
+    }
+
+    private static LauncherClient.Update lifecycleUpdate(LauncherClient.LifecycleOperation operation) {
+        return new LauncherClient.Update("github", "0.1.0", "0.2.0", true, "notes", null,
+            null, null, Map.of(), operation, Map.of(), true, true, true);
     }
 
     private record AdminSession(MockHttpSession session, String token) {}

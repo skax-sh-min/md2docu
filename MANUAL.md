@@ -146,12 +146,12 @@ shutdown.url=http://127.0.0.1:8085/internal/launcher/shutdown
 
 파일·텍스트·URL 변환과 DOCX 역변환이 진행 중이면 업데이트 전 정지 확인이 대기합니다.
 이 확인은 일반 중지나 재시작을 막지 않으며 확인 직후 새 요청이 시작될 수도 있습니다.
-런처의 종료 요청을 받았을 때 변환 중이면 HTTP 202와 함께
-`{"ready":false,"reason":"문서 변환 중"}`을 응답하고 정상 종료를 시작합니다. Spring 정상 종료가
-활성화되어 있으면 진행 중인 HTTP 요청의 완료를 기다립니다. 현재 app-launcher는 이 JSON을 읽지 않으며 `shutdown.timeout`이 지나면
-프로세스를 강제 종료하므로, 변환 완료가 보장되는 것은 아닙니다. 진행 중인 요청의 완료 시간에 맞춰
-Spring의 `spring.lifecycle.timeout-per-shutdown-phase`와 런처의 `shutdown.timeout`을 점검하세요.
-변환 결과는 메모리에 보관하므로 앱이 종료되면 사라집니다.
+app-launcher 0.3.0은 일반 중지·재시작에도 종료 전에 `stop-check.url`을 확인합니다. 변환 중이면
+앱은 `{"ready":false,"reason":"문서 변환 중"}`을 응답하고 런처는 대기 후 다시 확인합니다.
+앱이 요청한 재시작 대기는 관리자 화면에서 취소할 수 있습니다. 종료 제한 시간 안에 변환이 끝나지
+않으면 런처가 강제 종료할 수 있으므로 진행 중인 요청의 완료 시간에 맞춰 런처의
+`stop-check.timeout`, `shutdown.timeout`을 점검하세요. 변환 결과는 메모리에 보관하므로 앱이
+종료되면 사라집니다.
 
 ## 점검·백업·업데이트
 

@@ -100,6 +100,20 @@ final class LauncherAdminController {
         return accepted("md2docu 재시작을 요청했습니다. 잠시 후 다시 연결됩니다.");
     }
 
+    @PostMapping("/api/admin/launcher/cancel-restart")
+    @ResponseBody
+    ResponseEntity<Map<String, String>> cancelRestart(HttpServletRequest request) {
+        Connected connected = requireAction(request);
+        LauncherClient.Update update = connected.status().update();
+        if (!update.canRestart() || update.lifecycleOperation() == null
+                || !"restart".equals(update.lifecycleOperation().operation())
+                || !"waiting-stop".equals(update.lifecycleOperation().stage())) {
+            throw unavailable();
+        }
+        connected.client().cancelLifecycle();
+        return accepted("md2docu 재시작 대기 취소를 요청했습니다.");
+    }
+
     @ExceptionHandler(LauncherException.class)
     @ResponseBody
     ResponseEntity<Map<String, String>> launcherFailure(LauncherException exception) {

@@ -75,6 +75,7 @@ test('admin page renders launcher data as text and gates available actions', asy
   assert.equal(h.node('admin-notes').innerHTML, '');
   assert.match(h.node('admin-job').textContent, /waiting-stop.*변환 중/);
   for (const id of ['check', 'apply', 'cancel', 'restart']) assert.equal(h.node('admin-' + id).disabled, false);
+  assert.equal(h.node('admin-cancel-restart').disabled, true);
   assert(h.node('admin-connection-error').classList.contains('d-none'));
 });
 
@@ -142,6 +143,21 @@ test('admin page explains unavailable API and disabled permissions', async () =>
   assert.match(h.node('admin-api-hint').textContent, /업데이트 확인.*재시작/);
   assert.equal(h.node('admin-check').disabled, true);
   assert.equal(h.node('admin-restart').disabled, true);
+});
+
+test('admin page exposes lifecycle waiting and can cancel an app restart', async () => {
+  const h = harness(adminScript, adminHtml);
+  h.requests[0].respond(connected({ lifecycleOperation: {
+    operation: 'restart', stage: 'waiting-stop', waitReason: '문서 변환 중'
+  }}));
+  await flush();
+  assert.match(h.node('admin-lifecycle').textContent, /restart.*waiting-stop.*문서 변환 중/);
+  assert.equal(h.node('admin-cancel-restart').disabled, false);
+  h.click('admin-cancel-restart');
+  assert.equal(h.requests[1].url, '/api/admin/launcher/cancel-restart');
+  h.requests[1].respond({ message: '재시작 취소' }, 202);
+  await flush();
+  assert.equal(h.node('admin-message').textContent, '재시작 취소');
 });
 
 test('main-page admin link appears only for an available launcher', async () => {

@@ -81,13 +81,13 @@ class LauncherLifecycleIntegrationTest {
                 .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(accepted.statusCode()).isEqualTo(202);
             assertThat(accepted.headers().firstValue("Content-Type")).hasValueSatisfying(
-                value -> assertThat(value).startsWith("application/json"));
-            assertThat(accepted.body()).isEqualTo("{\"ready\":false,\"reason\":\"문서 변환 중\"}");
+                value -> assertThat(value).startsWith("text/plain"));
+            assertThat(accepted.body()).isEqualTo("bye\n");
             HttpResponse<String> repeated = client.send(request("/internal/launcher/shutdown")
                 .header("X-Launcher-Token", "test-token")
                 .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(repeated.statusCode()).isEqualTo(202);
-            assertThat(repeated.body()).isEqualTo("{\"ready\":false,\"reason\":\"문서 변환 중\"}");
+            assertThat(repeated.body()).isEqualTo("bye\n");
             verify(shutdown).exitLater(anyString());
 
             // Substitute context.close() for the launcher's System.exit in this test JVM.

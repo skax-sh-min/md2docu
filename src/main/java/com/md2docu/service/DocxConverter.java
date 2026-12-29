@@ -279,8 +279,13 @@ public class DocxConverter {
                          ConvertOptions options, LocalImagePaths imagePaths, List<ConvertWarning> warnings, UserSettings settings, Bookmarks bookmarks) {
         int firstBodyElement = doc.getBodyElements().size();
         if (depth > 9) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "DOCX 목록은 최대 9단계까지 지원합니다.");
-        BigInteger start = ordered && listEl.hasAttr("start")
-            ? new BigInteger(listEl.attr("start")) : BigInteger.ONE;
+        BigInteger start;
+        try {
+            start = ordered && listEl.hasAttr("start")
+                ? new BigInteger(listEl.attr("start")) : BigInteger.ONE;
+        } catch (NumberFormatException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "목록 시작 번호는 정수여야 합니다.", e);
+        }
         BigInteger numId = createListNumbering(doc, ordered, depth, start);
         for (Element li : listEl.select("> li")) {
             XWPFParagraph p = listParagraph(doc, depth, numId, settings, li);

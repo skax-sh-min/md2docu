@@ -8,7 +8,7 @@ const template = readFileSync(join(__dirname, '..', '..', 'main', 'resources', '
 const script = template.match(/<script>([\s\S]*?)<\/script>/)[1];
 const ids = new Set([...template.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
 const source = section('  const previewPane =', "  document.getElementById('btn-convert').addEventListener")
-  + section('  async function conversionJson(url, options) {', '  function showResult(data) {');
+  + section('  async function conversionJson(url, options) {', '  let resultExpiryTimer = null;');
 
 function section(start, end) {
   const first = script.indexOf(start);

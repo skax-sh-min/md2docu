@@ -91,19 +91,19 @@ public class ConvertController {
      */
     @GetMapping("/download/{jobId}")
     public ResponseEntity<byte[]> download(@PathVariable String jobId) {
-        ConvertResult result = convertService.getResult(jobId);
-        if (result == null) {
+        var download = convertService.getDownload(jobId);
+        if (download == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "변환 결과를 찾을 수 없습니다.");
         }
 
-        String encodedName = URLEncoder.encode(result.getFileName(), StandardCharsets.UTF_8)
+        String encodedName = URLEncoder.encode(download.fileName(), StandardCharsets.UTF_8)
                                        .replace("+", "%20");
 
         return ResponseEntity.ok()
             .cacheControl(CacheControl.noStore())
-            .contentType(MediaType.parseMediaType(result.getContentType()))
+            .contentType(MediaType.parseMediaType(download.contentType()))
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + encodedName)
-            .body(result.getFileBytes());
+            .body(download.bytes());
     }
 
     /**

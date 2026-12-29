@@ -57,6 +57,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.badRequest().body(Map.of("error", "올바른 multipart 파일 요청이 아닙니다."));
     }
 
+    @ExceptionHandler(JsonRequestLimitFilter.BodyTooLargeException.class)
+    public ResponseEntity<Map<String, String>> oversizedJson(JsonRequestLimitFilter.BodyTooLargeException exception) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+            .body(Map.of("error", "JSON 요청 본문이 최대 허용량 " + exception.limit() + "바이트를 초과했습니다."));
+    }
+
     @ExceptionHandler({IOException.class, UncheckedIOException.class})
     public ResponseEntity<Map<String, String>> ioFailure(Exception exception) {
         log.log(Level.SEVERE, "문서 처리 중 I/O 오류가 발생했습니다.", exception);

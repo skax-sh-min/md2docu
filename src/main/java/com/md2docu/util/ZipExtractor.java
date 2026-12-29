@@ -15,7 +15,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -29,6 +31,8 @@ public class ZipExtractor {
 
     @Value("${app.zip.max-extract-bytes:209715200}")
     private long maxExtractBytes;
+    @Value("${app.zip.max-entries:10000}")
+    private int maxEntries = 10000;
 
     public record ExtractionResult(Path baseDir, Path mainMdFile) {}
 
@@ -43,17 +47,32 @@ public class ZipExtractor {
             try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(zipBytes))) {
                 ZipEntry entry;
                 long totalBytes = 0;
+                int entries = 0;
+                Set<String> paths = new HashSet<>();
                 while ((entry = zis.getNextEntry()) != null) {
+                    entries++;
+                    if (entries > maxEntries) {
+                        throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                            "ZIP 항목 수가 최대 허용량(" + maxEntries + "개)을 초과했습니다.");
+                    }
+                    String name = entry.getName();
+                    if (name.length() > 1024 || name.chars().filter(ch -> ch == '/').count() > 32) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ZIP 항목 경로가 너무 깁니다.");
+                    }
+                    Path normalized = tempDir.resolve(name).normalize();
+                    if (!normalized.startsWith(tempDir)) {
+                        zis.closeEntry();
+                        continue;
+                    }
+                    String relative = normalized.toAbsolutePath().normalize().toString();
+                    if (!paths.add(relative)) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ZIP 안에 같은 이름의 항목이 중복되어 있습니다.");
+                    }
                     if (entry.isDirectory()) {
                         zis.closeEntry();
                         continue;
                     }
-                    Path outPath = tempDir.resolve(entry.getName()).normalize();
-                    // ZIP Slip 방지
-                    if (!outPath.startsWith(tempDir)) {
-                        zis.closeEntry();
-                        continue;
-                    }
+                    Path outPath = normalized;
                     Files.createDirectories(outPath.getParent());
                     long written = copyLimited(zis, outPath, maxExtractBytes - totalBytes);
                     totalBytes += written;

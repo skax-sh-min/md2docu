@@ -191,7 +191,8 @@ class ConvertServiceInputTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "file:///Document.md", "http://localhost/Document.md", "http://127.0.0.1/Document.md",
-        "http://[::1]/Document.md", "http://user:password@8.8.8.8/Document.md", "http://8.8.8.8:99999/Document.md",
+        "http://[::1]/Document.md", "http://100.64.0.1/Document.md", "http://[fd00::1]/Document.md",
+        "http://user:password@8.8.8.8/Document.md", "http://8.8.8.8:99999/Document.md",
         "http://8.8.8.8/%GG.md"})
     void rejectsInvalidOrBlockedUrlsBeforeHttp(String url) {
         assertStatus(() -> service.convertUrl(url, "docx", options), 400);

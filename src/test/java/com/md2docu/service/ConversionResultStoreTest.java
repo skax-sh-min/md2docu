@@ -168,6 +168,17 @@ class ConversionResultStoreTest {
         assertUsage(1, 3);
     }
 
+    @Test
+    void downloadViewSharesStoredBytesWithoutCreatingPerRequestCopies() {
+        ConvertResult result = store.put(result("job", 3));
+        byte[] stored = (byte[]) ReflectionTestUtils.getField(
+            ((Map<?, ?>) ReflectionTestUtils.getField(store, "results")).get("job"), "fileBytes");
+        ConversionResultStore.Download first = store.download("job");
+        ConversionResultStore.Download second = store.download("job");
+        assertThat(first.bytes()).isSameAs(stored).isSameAs(second.bytes());
+        assertThat(result.getFileBytes()).isNotSameAs(stored);
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void acquiredDownloadSurvivesExpiryOrCapacityEviction(boolean expire) {

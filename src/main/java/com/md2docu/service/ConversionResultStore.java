@@ -74,6 +74,12 @@ public class ConversionResultStore {
         return result == null ? null : copy(result, result.getFileBytes());
     }
 
+    public synchronized Download download(String jobId) {
+        ConvertResult result = find(jobId);
+        return result == null ? null : new Download(
+            result.getFileName(), result.getContentType(), result.getFileBytes());
+    }
+
     public synchronized List<ConvertWarning> getWarnings(String jobId) {
         ConvertResult result = find(jobId);
         return result == null ? null : copyWarnings(result.getWarnings());
@@ -126,4 +132,6 @@ public class ConversionResultStore {
             .map(warning -> new ConvertWarning(warning.getType(), warning.getTarget(), warning.getMessage()))
             .toList();
     }
+
+    public record Download(String fileName, String contentType, byte[] bytes) {}
 }
